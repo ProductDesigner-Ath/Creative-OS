@@ -1,4 +1,5 @@
 import {spawn} from 'node:child_process';
+import {launchSpec} from './launch.mjs';
 import {mkdir,readFile,writeFile,open,unlink} from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
@@ -32,16 +33,16 @@ export async function dispatch(request) {
     const source=await readFile(path.join(root,'adapters/after-effects/command.jsx'),'utf8');
     const config=JSON.stringify({request,contextToken:randomUUID(),assetRoot:path.join(root,'After-effect-assets','AF-1 Creative OS test animation assets','FOUNDATION_L00','01_ASSETS').replaceAll('\\','/'),startedPath:path.join(dir,'started.json').replaceAll('\\','/'),responsePath:responsePath.replaceAll('\\','/')}).replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029');
     await writeFile(scriptPath,source.replace('__COMMAND_CONFIG__',()=>config));
-    const exe=process.env.AE_EXE || 'C:\\Program Files\\Adobe\\Adobe After Effects 2026\\Support Files\\AfterFX.exe';
+    const launch=process.env.AE_HOST==='1'?null:launchSpec(scriptPath);
     if(process.env.AE_HOST==='1') await writeFile(path.join(stateDir,'pending-command.json'),JSON.stringify({commandPath:scriptPath.replaceAll('\\','/'),requestId:request.requestId}));
-    const child=process.env.AE_HOST==='1'?null:spawn(exe,['-r',scriptPath],{shell:false,windowsHide:true,stdio:'ignore'});
+    const child=process.env.AE_HOST==='1'?null:spawn(launch.executable,launch.args,{shell:false,windowsHide:true,stdio:'ignore'});
     let launchError; if(child) { child.on('error',e=>{launchError=e;}); child.unref(); }
     const deadline=Date.now()+30000;
     while(Date.now()<deadline) {
       if(launchError) { resolved=true; const result=failure(request.requestId,'LAUNCH_FAILED',launchError.message); await writeFile(responsePath,JSON.stringify(result)); return result; }
       try {
         const raw=(await readFile(responsePath,'utf8')).replace(/^\uFEFF/,'');
-        if(raw.endsWith('\n')) {
+        if(raw.endsWith('\n') || raw.endsWith('\r')) {
           const result=JSON.parse(raw);
           if(result.requestId!==request.requestId || result.version!=='0.1' || typeof result.success!=='boolean') throw new Error('Invalid response identity');
           resolved=true; return result;

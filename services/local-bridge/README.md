@@ -12,7 +12,7 @@ In another terminal, inspect AE:
 npm run inspect
 ```
 
-AE must be running, with one composition active and no blocking dialogs. File-write scripting permission is required as in G0. The bridge reuses the proven local `AfterFX.exe -r` mechanism; no extension needs installing. `AE_EXE` overrides the installed executable path if necessary.
+AE must be running, with one composition active and no blocking dialogs. File-write scripting permission is required as in G0. On Windows the bridge uses `AfterFX.exe -r`; `AE_EXE` overrides the installed executable path. On macOS it uses Adobe’s local Apple Event `DoScript` with the generated, allowlisted adapter; `AE_APP` overrides the default `/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app`. No extension needs installing. macOS may ask the launching app for Automation access to After Effects. The Apple Event reply is not treated as success: the bridge requires its request-matched response file. Both LF and CR result terminators are accepted.
 
 The server binds **127.0.0.1:47831** only. It requires a bearer token generated in `.local/token`, rejects browser Origin headers and unexpected Host headers, and accepts only JSON up to 16 KB. The client reads the token locally; it is not printed or committed. The token file uses normal local account filesystem permissions on Windows; it does not isolate against other software running as the same user.
 
@@ -69,3 +69,13 @@ Use `node --test tests/bridge.test.mjs ae-spike/validate.test.mjs` for the test 
 This is a local protocol foundation, not the later AI animation Gate 1 described in the longer roadmap. No MCP, keyframes, generative AI, network tunnel, cloud access, or frontend is included. The service is not installed for automatic startup. Its health endpoint reports service availability only; AE is checked during each command.
 
 AE scripting remains synchronous. Modal dialogs can delay dispatch. Testing is on one Windows AE 26.3x87 English installation. Multiple AE instances, process crashes during mutation, hostile same-user local software, and complex production projects require further work. Local `.local/` runtime data and tokens are ignored by Git.
+
+## macOS verification — 29 November 2026
+
+Verified on After Effects 27.0.0 (runtime 27.0x78), Node 24.21.0. Start with `npm start`, then `npm run inspect`; keep AE open with the intended composition active. Scripting file writes were already enabled on this machine. If required, enable Adobe’s “Allow Scripts to Write Files and Access Network” setting; this bridge uses file writes and opens no AE script listener. The service remains token-authenticated on loopback only.
+
+Three consecutive active-composition + layer-inventory round trips succeeded against Neo Root - Final Delivery. The original five layers remained in order. The bridge is a foreground process, not an automatically installed login service. Launch it again after it stops. The generic UI/cloud assistant is not automatically wired to this local session.
+
+A separate preliminary local probe proved text creation, Position read/write and native Undo three times before the repository’s retained-review preference was discovered. That probe is outside this repository and is not the supported bridge. No further undo or mutation was performed after adopting this repository. `DoScriptFile` returned empty result files in that probe; `DoScript` was verified. Initial established-bridge inspection timed out because AE on this Mac writes CR line endings; corrected response detection and archived only the read-only lock whose matching successful result had been verified.
+
+Adobe reference: https://helpx.adobe.com/after-effects/desktop/automate-in-after-effects/automate-animation/scripts.html. Installed control contract: `Adobe After Effects 2027.app/Contents/Resources/ae.sdef` (`DoScript`, event `miscdosc`).

@@ -687,3 +687,15 @@ User reported that the latest production deployment replaced the expected interf
 - Preserved expand state, Escape handling, unsaved-content close guard and focus return to the global launcher. No server, credential, email, database or AE operations changed.
 - Next: production build/diff checks, push to main and verify primary deployment.
 - Validation: production build and diff checks passed. Existing bundle-size warning persists; browser visual/keyboard checks remain unavailable. AE state untouched. Publishing the focused icon change to main.
+
+## 2026-12-03 — Install Bridge
+Replaced static status claims with selection, hosted selection handoff to the local preview, session-protected setup and read-only verification. Run npm run outreach:install, npm run outreach:build and npm run outreach with Node 22+ and open http://127.0.0.1:47832/?view=bridges. Keep the companion running. It reuses an authenticated bridge or starts one on install.
+Build passed and 51 tests passed with loopback enabled. On macOS the Install Bridge and Test connection controls each returned Connected from project.listCompositions (zero compositions). No project edits. Hosted deployment and Windows remain unverified. GitHub remote history lacked the other adapters. Next step is to obtain the missing plugin and adapter sources.
+
+## 2026-12-03 — Individual bridge actions
+Replaced the shared action with Install Bridge and Test connection per supported app. Reused the local Figma Console MCP runtime and Desktop Bridge manifest with figma_get_status probe enabled. Added an isolated Blender Python version check using factory startup and disabled auto-execution. The hosted link targets one local row.
+Build and 51 tests passed. Actual local UI returned 75 AE compositions without edits. Figma needs Desktop Bridge running inside a design file. Blender 4.0 preferences exist but no executable was found. Resume with Test connection after plugin startup or set BLENDER_EXE and restart the companion. Hosted and Windows flows remain unverified.
+
+## 2026-12-03 — Startup verification and sign-in incident
+The workspace checks installed adapters on mount and focus. Production uses an origin-restricted loopback session limited to status and test. Installation requires local confirmation. Reload verified After Effects Installed and Connected (75 compositions), Figma Installed and awaiting plugin, Blender Needs setup. Build and all 51 tests passed. No project edits.
+Production HTML returned 200. Supabase Auth failed DNS resolution locally and through Google public DNS (NXDOMAIN). Sign-in now reports service unavailability. Project state requires dashboard sign-in. Verify project availability and DNS before retesting login. Deployment verification pending.
