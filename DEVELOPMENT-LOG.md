@@ -703,3 +703,6 @@ Production HTML returned 200. Supabase Auth failed DNS resolution locally and th
 ## 2026-12-03 — Production verification for 3039773
 GitHub main received 3039773. Vercel creative-os reported success. The production page at https://creative-os-drab-five.vercel.app/ served index-BIS8eufX.js containing the per-app install controls, startup session check and sign-in service error. The separate outreach deployment reported failure (dpl_Dyoni7LodQYsN5UHAuHKUqr2rpGs). Its cause remains unverified.
 Login remains unresolved. Public DNS returned NXDOMAIN for the configured Supabase hostname. Check project status in the authenticated dashboard, confirm the configured URL and retest sign-in and workspace loading. Hosted bridge verification requires a working session and the updated companion. Local checks are recorded above.
+
+## 2026-12-03 - Production deployment check
+The legacy outreach project ran npm run build in the repository root and failed. Its Git integration was disconnected. The primary creative-os project uses apps/outreach. The first subsequent preview passed with one Vercel check. The previous main commit retained the old failed check. This documentation update triggers a fresh production build.
