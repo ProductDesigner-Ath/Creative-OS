@@ -1,3 +1,8 @@
+import {discoveryRun} from './discovery-server.mjs';
+import {companyKey} from './pipeline.mjs';
+import {providerStatus} from './ai-connections.mjs';
+import {claudeDraft} from './claude-drafts.mjs';
+import {companyHold,sequenceRows} from './sequences.mjs';
 import {createClient} from '@supabase/supabase-js';
 import {OAuth2Client} from 'google-auth-library';
 import {timingSafeEqual,createHash} from 'node:crypto';
@@ -6,7 +11,7 @@ import {mimeMessage,emailAddress} from './outreach-server.mjs';
 import {draftEvidence,generateDraft} from './draft-generator.mjs';
 export const READ_SCOPE='https://www.googleapis.com/auth/gmail.readonly';
 const json=(res,status,body)=>{res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(body));};
-function check(result){if(result.error){const code=String(result.error.message||'');const known=['review_missing','review_expired','invalid_schedule','invalid_timezone','outside_window','recipient_suppressed','reply_permission_required','initial_contact_only','contact_already_queued','schedule_spacing','schedule_limit','already_attempted','not_due','schedule_missed','mailbox_paused','reply_check_required','daily_limit','spacing_limit','draft_changed','lead_not_approved','mailbox_disconnected'].find(k=>code.includes(k));throw Error(known||'queue_storage_unavailable');}return result.data;}
+function check(result){if(result.error){const code=String(result.error.message||'');const known=['company_hold','review_missing','review_expired','invalid_schedule','invalid_timezone','outside_window','recipient_suppressed','reply_permission_required','initial_contact_only','contact_already_queued','schedule_spacing','schedule_limit','already_attempted','not_due','schedule_missed','mailbox_paused','reply_check_required','daily_limit','spacing_limit','draft_changed','lead_not_approved','mailbox_disconnected'].find(k=>code.includes(k));throw Error(known||'queue_storage_unavailable');}return result.data;}
 const messages={review_missing:'Review a saved draft first.',review_expired:'Review this draft again before scheduling.',invalid_schedule:'Choose a time between two minutes and 30 days from now.',invalid_timezone:'Choose a valid IANA timezone.',outside_window:'Use Monday–Friday, 09:00–17:00 in the displayed timezone.',recipient_suppressed:'This recipient is on do-not-contact.',reply_permission_required:'Enable reply checks for this mailbox in Mailboxes first.',initial_contact_only:'This contact already has an attempted email. Follow-up automation is not enabled.',contact_already_queued:'This contact already has a queued or attempted initial email.',schedule_spacing:'Leave at least 30 minutes between this mailbox’s scheduled messages.',schedule_limit:'This day already has the mailbox’s allowed number of scheduled emails.',queue_storage_unavailable:'Queue storage is unavailable. Apply the scheduler migration and check server access.',mailbox_disconnected:'Reconnect the outreach mailbox.',draft_changed:'The saved draft changed. Review it again.',lead_not_approved:'Set the saved email stage to Approved to send before reviewing.',already_attempted:'This item has already been claimed. Check history before another action.',not_due:'This message is not due yet.',schedule_missed:'The scheduled window was missed. Review and schedule again.',mailbox_paused:'This mailbox is paused.',reply_check_required:'A fresh reply check is required.',daily_limit:'The rolling daily allowance is reached.',spacing_limit:'The mailbox is waiting for its next sending slot.'};
 function secretMatches(value,expected){if(typeof value!=='string'||typeof expected!=='string'||expected.length<32)return false;const h=s=>createHash('sha256').update(s).digest();return timingSafeEqual(h(value),h(expected));}
 async function authorize(connection,env){const oauth=new OAuth2Client(env.GOOGLE_CLIENT_ID,env.GOOGLE_CLIENT_SECRET);oauth.setCredentials({refresh_token:unseal(connection.refresh_token,settings(env).key,connection.owner_id,connection.email)});const {token}=await oauth.getAccessToken();if(!token)throw Error('mailbox_disconnected');return token;}
@@ -34,11 +39,26 @@ async function submit(token,row){const r=await fetch('https://gmail.googleapis.c
 export function createQueueHandler({env=process.env,makeDb=(url,key)=>createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}),getToken=authorize,inspect=inspectRecipient,deliver=submit,draft=generateDraft,now=()=>new Date()}={}){
  return async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');
-  let config;try{config=settings(env);}catch{return json(res,503,{error:'Server setup is incomplete.'});}
-  const action=req.query?.action;if(!['status','drafting-status','draft','slot','schedule','settings','cancel','tick'].includes(action))return json(res,404,{error:'Not found.'});
-  if(req.method!==(['status','drafting-status'].includes(action)?'GET':'POST'))return json(res,405,{error:'Method not allowed.'});
+  let config;
+  try {
+   const independent=['discover','discovery-tick','drafting-status','history'].includes(req.query?.action) || (req.query?.action==='draft' && !req.body?.step);
+   if(independent){
+    const url=new URL(env.APP_URL);
+    if(url.protocol!=='https:' || url.origin!==env.APP_URL || !env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY)throw Error('setup_required');
+    config={origin:url.origin};
+   }else config=settings(env);
+  } catch {return json(res,503,{error:'Server setup is incomplete.'});}
+  const action=req.query?.action;if(!['status','history','drafting-status','draft','slot','schedule','settings','cancel','tick','discover','discovery-tick'].includes(action))return json(res,404,{error:'Not found.'});
+  if(req.method!==(['status','history','drafting-status'].includes(action)?'GET':'POST'))return json(res,405,{error:'Method not allowed.'});
   const db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY);
   try{
+   if(action==='discovery-tick'){
+    if(!env.QUEUE_WORKER_SECRET || env.QUEUE_WORKER_SECRET.length<32 || !secretMatches(req.headers.authorization,'Bearer '+env.QUEUE_WORKER_SECRET))return json(res,401,{error:'Unauthorized.'});
+    const job=check(await db.from('creative_os_discovery').select('owner_id,market').eq('enabled',true).lte('retry_after',now().toISOString())
+      .or('checked_at.is.null,checked_at.lt.'+new Date(now().getTime()-86400000).toISOString()).order('checked_at',{nullsFirst:true}).limit(1));
+    if(!job.length)return json(res,200,{state:'idle'});
+    return json(res,200,await discoveryRun(db,job[0].owner_id,job[0].market));
+   }
    if(action==='tick'){
     if(!secretMatches(req.headers.authorization,'Bearer '+env.QUEUE_WORKER_SECRET)||!env.QUEUE_WORKER_SECRET||env.QUEUE_WORKER_SECRET.length<32)return json(res,401,{error:'Unauthorized.'});
     check(await db.from('creative_os_worker_heartbeat').upsert({id:true,checked_at:now().toISOString()},{onConflict:'id'}));
@@ -80,7 +100,25 @@ export function createQueueHandler({env=process.env,makeDb=(url,key)=>createClie
    if(req.method==='POST'&&req.headers.origin!==config.origin)return json(res,403,{error:'Open this action from Creative OS.'});
    const jwt=req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];if(!jwt)return json(res,401,{error:'Sign in to Creative OS.'});
    const auth=await db.auth.getUser(jwt);if(auth.error||!auth.data?.user)return json(res,401,{error:'Sign in again.'});const owner=auth.data.user.id;
-   if(action==='drafting-status')return json(res,200,{draftingConfigured:!!(env.OPENAI_API_KEY&&env.OUTREACH_DRAFT_MODEL)});
+   if(action==='discover') return json(res,200,await discoveryRun(db,owner,req.body?.market,req.body?.enabled));
+   async function history(){
+    const rows=check(await db.from('creative_os_outbox').select('id,lead_id,recipient,mailbox,subject,status,attempted_at').eq('owner_id',owner).in('status',['sent','unknown','sending']).order('attempted_at',{ascending:false}).limit(1000));
+    if(rows.length>=1000) throw Error('history_limit');
+    return rows;
+   }
+   if(action==='history'){
+    const replies=check(await db.from('creative_os_reply_holds').select('lead_id').eq('owner_id',owner));
+    return json(res,200,{history:await history(),replies:replies.map(r=>r.lead_id)});
+   }
+   if(action==='drafting-status'){
+    const providers=[];
+    try {
+     const status=await providerStatus(db,owner,env,{optional:true});
+     if(status.some(p=>p.provider==='anthropic' && p.connected && p.model)) providers.push('anthropic');
+    } catch { /* Legacy server-only drafting works without the provider table. */ }
+    if(env.OPENAI_API_KEY&&env.OUTREACH_DRAFT_MODEL) providers.push('openai');
+    return json(res,200,{providers,draftingConfigured:providers.length>0});
+   }
    if(action==='status'){
     const queue=check(await db.from('creative_os_send_queue').select('*,message:creative_os_outbox(id,lead_id,mailbox,recipient,subject,status)').eq('owner_id',owner).order('scheduled_at',{ascending:false}).limit(100));
     const mailboxes=check(await db.from('creative_os_mailbox_settings').select('mailbox,enabled,daily_limit,last_run_at,last_error').eq('owner_id',owner));
@@ -96,11 +134,34 @@ export function createQueueHandler({env=process.env,makeDb=(url,key)=>createClie
    if(action==='cancel'){check(await db.from('creative_os_send_queue').update({state:'cancelled',reason:'Cancelled by owner.',updated_at:now().toISOString()}).eq('owner_id',owner).eq('outbox_id',req.body?.id).eq('state','scheduled'));return json(res,200,{cancelled:true,message:'Pending item cancelled. An already claimed send may finish.'});}
    if(action==='draft'){
     const workspace=check(await db.from('creative_os_workspaces').select('document').eq('owner_id',owner).maybeSingle());const lead=workspace?.document?.leads?.find(l=>l.id===req.body?.leadId);if(!lead)throw Error('lead_missing');
-    const evidence=draftEvidence(lead);const generated=await draft(evidence,env);return json(res,200,{draft:generated,leadId:lead.id,baseSubject:lead.subject||'',baseBody:lead.body||'',baseResearch:JSON.stringify(evidence)});
+    const evidence=draftEvidence(lead);
+    if(companyHold(lead,workspace.document.leads)) throw Error('company_hold');
+    const step=req.body.step??0;
+    if(step){
+     const row=sequenceRows(workspace.document.leads,await history(),now().getTime()).find(r=>r.lead.id===lead.id);
+     if(!row || row.step!==step || row.state!=='Due' || req.body.provider!=='anthropic') throw Error('sequence_changed');
+     const colleagues=workspace.document.leads.filter(l=>companyKey(l)===companyKey(lead));
+     const bookings=check(await db.from('creative_os_bookings').select('email').eq('owner_id',owner).eq('cancelled',false).in('email',colleagues.map(l=>l.email?.toLowerCase().trim()).filter(Boolean)).limit(1));
+     const replies=check(await db.from('creative_os_reply_holds').select('lead_id').eq('owner_id',owner).in('lead_id',colleagues.map(l=>l.id)).limit(1));
+     if(bookings.length || replies.length) throw Error('company_hold');
+     const suppressed=check(await db.from('creative_os_suppressions').select('email').eq('owner_id',owner).eq('email',row.first.recipient).maybeSingle());
+     if(suppressed) throw Error('recipient_suppressed');
+     const connection=check(await db.from('creative_os_gmail_connections').select('*').eq('owner_id',owner).eq('email',row.first.mailbox).maybeSingle());
+     if(!connection?.scopes?.includes(READ_SCOPE)) throw Error('reply_permission_required');
+     const result=await inspect(await getToken(connection,env),{...row.first,approved_at:row.first.attempted_at});
+     if(result==='replied'){
+      check(await db.from('creative_os_reply_holds').upsert({owner_id:owner,lead_id:lead.id},{onConflict:'owner_id,lead_id'}));
+     }
+     if(result==='hard_bounce')check(await db.rpc('suppress_creative_os_contact',{p_owner:owner,p_email:row.first.recipient,p_reason:'Bounced'}));
+     if(result!=='clear') throw Error('inbox_hold');
+    }
+    const generated=req.body.provider==='anthropic'
+      ?await claudeDraft(db,owner,env,evidence,workspace.document,step)
+      :await draft(evidence,env);return json(res,200,{draft:generated,leadId:lead.id,baseSubject:lead.subject||'',baseBody:lead.body||'',baseResearch:JSON.stringify(evidence)});
    }
    if(req.body?.confirmed!==true)return json(res,400,{error:'Review the exact email and confirm scheduling first.'});
    if(env.REVIEWED_SENDING_ENABLED!=='true')throw Error('sending_disabled');
    check(await db.rpc('schedule_creative_os_send',{p_owner:owner,p_id:req.body.id,p_at:req.body.at,p_zone:req.body.timezone}));return json(res,200,{scheduled:true,message:'Approved snapshot scheduled. Dispatch also requires an enabled mailbox, an active worker and a fresh inbox check.'});
-  }catch(e){const known=messages[e.message]||({worker_not_running:'No recent scheduler check was observed. Start or repair the cloud scheduler first.',scheduler_not_configured:'The owner must configure the scheduler before enabling this mailbox.',lead_missing:'Choose a saved lead.',sending_disabled:'Reviewed sending is not enabled.'})[e.message];return json(res,409,{error:known||(action==='draft'&&/^(Add research|Choose a saved|Draft generation needs|Draft generation failed|The draft was|The drafting service)/.test(e.message)?e.message:'This action failed. No automatic resend was started.')});}
+  }catch(e){const known=messages[e.message]||({discovery_storage:'Apply the discovery migration first.',discovery_failed:'Wikidata is unavailable. Try again later.',discovery_conflict:'Another search completed. Refresh the list.',company_hold:'Outreach paused for this company or contact.',history_limit:'Send history exceeds 999 entries. Sequence review paused to avoid incomplete history.',sequence_changed:'Refresh the sequence before drafting.',inbox_hold:'Gmail found a reply or delivery issue. Review the conversation.',not_configured:'Connect Claude in App bridges.',provider_failed:'Claude could not generate the draft. Check the connection and usage limits.', worker_not_running:'No recent scheduler check was observed. Start or repair the cloud scheduler first.',scheduler_not_configured:'The owner must configure the scheduler before enabling this mailbox.',lead_missing:'Choose a saved lead.',sending_disabled:'Reviewed sending is not enabled.'})[e.message];return json(res,409,{error:known||(action==='draft'&&/^(Add research|Choose a saved|Draft generation needs|Draft generation failed|The draft was|The drafting service)/.test(e.message)?e.message:'This action failed. No automatic resend was started.')});}
  };
 }
