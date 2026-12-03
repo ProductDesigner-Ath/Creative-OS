@@ -699,3 +699,7 @@ Build and 51 tests passed. Actual local UI returned 75 AE compositions without e
 ## 2026-12-03 — Startup verification and sign-in incident
 The workspace checks installed adapters on mount and focus. Production uses an origin-restricted loopback session limited to status and test. Installation requires local confirmation. Reload verified After Effects Installed and Connected (75 compositions), Figma Installed and awaiting plugin, Blender Needs setup. Build and all 51 tests passed. No project edits.
 Production HTML returned 200. Supabase Auth failed DNS resolution locally and through Google public DNS (NXDOMAIN). Sign-in now reports service unavailability. Project state requires dashboard sign-in. Verify project availability and DNS before retesting login. Deployment verification pending.
+
+## 2026-12-03 — Production verification for 3039773
+GitHub main received 3039773. Vercel creative-os reported success. The production page at https://creative-os-drab-five.vercel.app/ served index-BIS8eufX.js containing the per-app install controls, startup session check and sign-in service error. The separate outreach deployment reported failure (dpl_Dyoni7LodQYsN5UHAuHKUqr2rpGs). Its cause remains unverified.
+Login remains unresolved. Public DNS returned NXDOMAIN for the configured Supabase hostname. Check project status in the authenticated dashboard, confirm the configured URL and retest sign-in and workspace loading. Hosted bridge verification requires a working session and the updated companion. Local checks are recorded above.
