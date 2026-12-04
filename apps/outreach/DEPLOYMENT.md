@@ -213,3 +213,6 @@ Set HUNTER_API_KEY on the server for individual, credit-consuming company lookup
 
 ### Cal.com
 Apply the booking holds migration first. Set CALCOM_OWNER_ID to the workspace owner Supabase user UUID and CALCOM_SIGNING_KEY to a dedicated webhook secret in Vercel, then redeploy. In Cal.com configure the 15min event webhook with the matching secret at https://creative-os-drab-five.vercel.app/api/calcom for booking created, cancelled and rescheduled. Use the default payload. Verify a test booking and cancellation in Overview. The first attendee is matched by email. Rescheduling retires the previous booking when rescheduleUid identifies it.
+
+### Production daily discovery
+Vercel Cron runs at 03:00 UTC daily using CRON_SECRET on GET /api/queue/discovery-tick. Up to four enabled markets per run. A successful search earlier that UTC day skips the market. Use this instead of the optional Supabase discovery scheduler. Overview refreshes every five minutes. Only EU was enrolled initially. No emails are sent by discovery.
