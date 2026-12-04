@@ -51,7 +51,7 @@ export default function Performance({client,leads,bookings,open}){
           {Object.entries({industry:'Industry',country:'Country',role:'Role',whatWeOffer:'Service',market:'Market'}).map(([id,label])=><NativeSelectOption key={id} value={id}>{label}</NativeSelectOption>)}
         </NativeSelect>
       </div>
-      <p className="pipe-empty">{source?'Recorded sends and lead stages':'Saved lead stages only'} · Meeting rate counts contacted leads with a booked stage or upcoming Calendly meeting.</p>
+      <p className="pipe-empty">{source?'Recorded sends and lead stages':'Saved lead stages only'} · Meeting rate counts contacted leads with a booked stage or upcoming meeting.</p>
       {!records.length && <p className="pipe-empty">Results appear after your first recorded send.</p>}
       {records.slice(current*10,current*10+10).map(([name,row])=><div key={name} className="pipe-row">
         <span>{name}<small>{row.contacts} contacted · {row.replies} replied · {row.meetings} booked</small></span>
