@@ -26,9 +26,9 @@ export function useBookings(client){
 export function Bookings({client,data,commit,bookings,failed,compact,leads,open,go}){
   const [page,setPage]=useState(0);
   const current=Math.min(page,Math.max(0,Math.ceil(bookings.length/10)-1));
-  if(!bookings.length)return failed && !compact?<p className="pipe-empty">Booking sync unavailable. Check the Calendly migration and connection.</p>:null;
+  if(!bookings.length)return failed && !compact?<p className="pipe-empty">Booking sync unavailable. Check the booking migration and connection.</p>:null;
   return <Card className="panel">
-    <div className="section-head"><h2>Booked via Calendly · {bookings.length}</h2>
+    <div className="section-head"><h2>Booked meetings · {bookings.length}</h2>
       {compact && <Button variant="ghost" onClick={()=>go('meetings')}>View all bookings</Button>}
     </div>
     {failed && <p className="pipe-empty">Refresh failed. Showing the last successful check.</p>}
