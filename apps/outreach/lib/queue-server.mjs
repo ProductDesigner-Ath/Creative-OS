@@ -51,7 +51,8 @@ export function createQueueHandler({env=process.env,makeDb=(url,key)=>createClie
    }else config=settings(env);
   } catch {return json(res,503,{error:'Server setup is incomplete.'});}
   const action=req.query?.action;if(!['status','history','drafting-status','draft','slot','schedule','settings','brief','enrich','cancel','enrol','tick','reply-tick','discover','discovery-tick'].includes(action))return json(res,404,{error:'Not found.'});
-  if(req.method!==(['status','history','drafting-status'].includes(action)?'GET':'POST'))return json(res,405,{error:'Method not allowed.'});
+  const daily=action==='discovery-tick' && req.method==='GET';
+  if(!daily && req.method!==(['status','history','drafting-status'].includes(action)?'GET':'POST'))return json(res,405,{error:'Method not allowed.'});
   const db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY);
   try{
    if(action==='reply-tick'){
@@ -66,7 +67,18 @@ export function createQueueHandler({env=process.env,makeDb=(url,key)=>createClie
     return json(res,200,{state:result});
    }
    if(action==='discovery-tick'){
-    if(!env.QUEUE_WORKER_SECRET || env.QUEUE_WORKER_SECRET.length<32 || !secretMatches(req.headers.authorization,'Bearer '+env.QUEUE_WORKER_SECRET))return json(res,401,{error:'Unauthorized.'});
+    const key=daily?env.CRON_SECRET:env.QUEUE_WORKER_SECRET;
+    if(!key || key.length<32 || !secretMatches(req.headers.authorization,'Bearer '+key))return json(res,401,{error:'Unauthorized.'});
+    if(daily){
+      const cutoff=new Date(now());
+      cutoff.setUTCHours(0,0,0,0);
+      const due=check(await db.from('creative_os_discovery').select('owner_id,market').eq('enabled',true)
+        .lte('retry_after',now().toISOString()).or('checked_at.is.null,checked_at.lt.'+cutoff.toISOString())
+        .order('checked_at',{nullsFirst:true}).limit(4));
+      const runs=await Promise.allSettled(due.map(row=>discoveryRun(db,row.owner_id,row.market)));
+      const failed=runs.filter(run=>run.status==='rejected').length;
+      return json(res,failed?502:200,{completed:runs.length-failed,failed});
+    }
     const job=check(await db.from('creative_os_discovery').select('owner_id,market').eq('enabled',true).lte('retry_after',now().toISOString())
       .or('checked_at.is.null,checked_at.lt.'+new Date(now().getTime()-86400000).toISOString()).order('checked_at',{nullsFirst:true}).limit(1));
     if(!job.length)return json(res,200,{state:'idle'});

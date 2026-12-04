@@ -726,3 +726,5 @@ Added reviewed day 3/7/15 Gmail thread scheduling, reply polling, Hunter contact
 2026-12-04 — Default new outreach drafts to https://cal.com/sataview/15min. Saved settings take precedence. Cal.com events require a separate webhook. Outreach build and 54 tests passed.
 
 2026-12-04 — Added signed Cal.com booking events and shared dashboard labels. Build and 55 tests passed. Production configuration pending.
+
+2026-12-04 — Applied queue, booking, discovery and sequence migrations in production via SQL editor. Verified 16 RLS tables. Enrolled EU and added Vercel daily discovery with Overview status. Build and 56 tests passed. Cal.com owner configured, signing key pending.

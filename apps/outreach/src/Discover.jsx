@@ -9,8 +9,8 @@ import {markets,discover} from '../lib/discovery.mjs';
 import {queueRequest} from './queue-request.mjs';
 import Feedback from './Feedback.jsx';
 
-export default function Discover({client,data,commit}){
-  const [market,setMarket]=useState('EU');
+export default function Discover({client,data,commit,initialMarket='EU'}){
+  const [market,setMarket]=useState(initialMarket);
   const [search,setSearch]=useState('');
   const [jobs,setJobs]=useState([]);
   const [busy,setBusy]=useState(false);
@@ -77,5 +77,37 @@ export default function Discover({client,data,commit}){
     </div>)}
     {rows.length>10 && <div className="pipe-controls"><Button disabled={!index} onClick={()=>setPage(index-1)}>Previous</Button>
       <span>{index+1} of {Math.ceil(rows.length/10)}</span><Button disabled={(index+1)*10>=rows.length} onClick={()=>setPage(index+1)}>Next</Button></div>}
+  </Card>;
+}
+
+export function DiscoverySummary({client,leads,review}){
+  const [jobs,setJobs]=useState([]);
+  useEffect(()=>{
+    if(!client)return;
+    let active=true,timer;
+    async function refresh(){
+      try{
+        const {data,error}=await client.from('creative_os_discovery').select('market,enabled,checked_at,retry_after,results').order('market');
+        if(active)setJobs(error?null:data);
+      }catch{if(active)setJobs(null);}
+      finally{if(active)timer=setTimeout(refresh,300000);}
+    }
+    refresh();
+    return ()=>{active=false;clearTimeout(timer);};
+  },[client]);
+  if(!client||jobs?.length===0)return null;
+  const known=new Set(leads.map(companyKey));
+  return <Card className="panel">
+    <div className="section-head"><h2>Company discovery</h2></div>
+    {!jobs && <p className="pipe-empty">Could not refresh searches. Check your connection and discovery setup.</p>}
+    {jobs?.map(job=>{
+      const count=job.results.filter(item=>!known.has(companyKey(item))).length;
+      const status=!job.enabled?'Paused':Date.parse(job.retry_after)>Date.now()?'Search failed · retry pending':
+        !job.checked_at?'Waiting for first search':Date.now()-Date.parse(job.checked_at)>25*3600000?'Overdue · check scheduler':'Daily search enabled';
+      return <div className="pipe-controls" key={job.market}>
+        <Button variant="outline" onClick={()=>review(job.market)}>Review {job.market} · {count}</Button>
+        <small>{status}{job.checked_at && ' · Last search '+new Date(job.checked_at).toLocaleString()}</small>
+      </div>;
+    })}
   </Card>;
 }

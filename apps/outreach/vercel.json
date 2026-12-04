@@ -1,4 +1,5 @@
 {
+  "crons": [{"path":"/api/queue/discovery-tick","schedule":"0 3 * * *"}],
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "buildCommand": "npm run build",
