@@ -732,3 +732,5 @@ Added reviewed day 3/7/15 Gmail thread scheduling, reply polling, Hunter contact
 2026-12-04 — Added follow-up time validation for days 3, 7 and 15. Build and 57 tests passed. Gmail read consent and production scheduler activation pending. No mail sent.
 
 2026-12-04 — Installed production pg_cron and pg_net, provisioned Vault and Vercel verifier, configured Hunter. 58 tests and build passed. Mail delivery remains paused.
+
+2026-12-04 — Verified both Gmail scheduler endpoints returned HTTP 200 with a fresh heartbeat and sending paused. Configured Cal.com production signing variable. Provider delivery requires verification.
