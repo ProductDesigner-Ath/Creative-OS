@@ -56,7 +56,7 @@ export function createQueueHandler({env=process.env,makeDb=(url,key)=>createClie
   const db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY);
   try{
    if(action==='reply-tick'){
-    if(!env.QUEUE_WORKER_SECRET || env.QUEUE_WORKER_SECRET.length<32 || !secretMatches(req.headers.authorization,'Bearer '+env.QUEUE_WORKER_SECRET))return json(res,401,{error:'Unauthorized.'});
+    if(!workerAuthorized(req.headers.authorization,env))return json(res,401,{error:'Unauthorized.'});
     const original=check(await db.rpc('next_creative_os_reply_check'));
     if(!original)return json(res,200,{state:'idle'});
     const connection=check(await db.from('creative_os_gmail_connections').select('*').eq('owner_id',original.owner_id).eq('email',original.mailbox).single());
@@ -85,7 +85,7 @@ export function createQueueHandler({env=process.env,makeDb=(url,key)=>createClie
     return json(res,200,await discoveryRun(db,job[0].owner_id,job[0].market));
    }
    if(action==='tick'){
-    if(!secretMatches(req.headers.authorization,'Bearer '+env.QUEUE_WORKER_SECRET)||!env.QUEUE_WORKER_SECRET||env.QUEUE_WORKER_SECRET.length<32)return json(res,401,{error:'Unauthorized.'});
+    if(!workerAuthorized(req.headers.authorization,env))return json(res,401,{error:'Unauthorized.'});
     check(await db.from('creative_os_worker_heartbeat').upsert({id:true,checked_at:now().toISOString()},{onConflict:'id'}));
     if(env.AUTOMATED_SENDING_ENABLED!=='true'||env.REVIEWED_SENDING_ENABLED!=='true'||!env.OUTREACH_POSTAL_ADDRESS?.trim())return json(res,200,{state:'disabled'});
     check(await db.rpc('expire_creative_os_queue'));
@@ -170,12 +170,12 @@ export function createQueueHandler({env=process.env,makeDb=(url,key)=>createClie
     const queue=check(await db.from('creative_os_send_queue').select('*,message:creative_os_outbox(id,lead_id,mailbox,recipient,subject,status)').eq('owner_id',owner).order('scheduled_at',{ascending:false}).limit(100));
     const mailboxes=check(await db.from('creative_os_mailbox_settings').select('mailbox,enabled,daily_limit,last_run_at,last_error').eq('owner_id',owner));
     const heartbeat=check(await db.from('creative_os_worker_heartbeat').select('checked_at').eq('id',true).maybeSingle());
-    return json(res,200,{queue,mailboxes,workerLastSeen:heartbeat?.checked_at||null,draftingConfigured:!!(env.OPENAI_API_KEY&&env.OUTREACH_DRAFT_MODEL),schedulerEnabled:env.AUTOMATED_SENDING_ENABLED==='true'&&env.REVIEWED_SENDING_ENABLED==='true'&&!!env.OUTREACH_POSTAL_ADDRESS?.trim()&&!!env.QUEUE_WORKER_SECRET&&env.QUEUE_WORKER_SECRET.length>=32});
+    return json(res,200,{queue,mailboxes,workerLastSeen:heartbeat?.checked_at||null,draftingConfigured:!!(env.OPENAI_API_KEY&&env.OUTREACH_DRAFT_MODEL),schedulerEnabled:env.AUTOMATED_SENDING_ENABLED==='true'&&env.REVIEWED_SENDING_ENABLED==='true'&&!!env.OUTREACH_POSTAL_ADDRESS?.trim()&&workerConfigured(env)});
    }
    if(action==='slot'){const at=check(await db.rpc('plan_creative_os_slot',{p_owner:owner,p_mailbox:req.body?.mailbox,p_zone:req.body?.timezone}));return json(res,200,{at});}
    if(action==='settings'){
     const {mailbox,enabled,dailyLimit}=req.body||{};if(!MAILBOXES.includes(mailbox)||typeof enabled!=='boolean'||!Number.isInteger(dailyLimit)||dailyLimit<1||dailyLimit>15)return json(res,400,{error:'Choose an outreach mailbox and a daily allowance from 1 to 15.'});
-    if(enabled){const heartbeat=check(await db.from('creative_os_worker_heartbeat').select('checked_at').eq('id',true).maybeSingle());if(!heartbeat?.checked_at||Date.parse(heartbeat.checked_at)<now().getTime()-300000)throw Error('worker_not_running');if(env.AUTOMATED_SENDING_ENABLED!=='true'||env.REVIEWED_SENDING_ENABLED!=='true'||!env.OUTREACH_POSTAL_ADDRESS?.trim()||!env.QUEUE_WORKER_SECRET||env.QUEUE_WORKER_SECRET.length<32)throw Error('scheduler_not_configured');const c=check(await db.from('creative_os_gmail_connections').select('scopes').eq('owner_id',owner).eq('email',mailbox).maybeSingle());if(!c?.scopes?.includes(READ_SCOPE))throw Error('reply_permission_required');}
+    if(enabled){const heartbeat=check(await db.from('creative_os_worker_heartbeat').select('checked_at').eq('id',true).maybeSingle());if(!heartbeat?.checked_at||Date.parse(heartbeat.checked_at)<now().getTime()-300000)throw Error('worker_not_running');if(env.AUTOMATED_SENDING_ENABLED!=='true'||env.REVIEWED_SENDING_ENABLED!=='true'||!env.OUTREACH_POSTAL_ADDRESS?.trim()||!workerConfigured(env))throw Error('scheduler_not_configured');const c=check(await db.from('creative_os_gmail_connections').select('scopes').eq('owner_id',owner).eq('email',mailbox).maybeSingle());if(!c?.scopes?.includes(READ_SCOPE))throw Error('reply_permission_required');}
     check(await db.from('creative_os_mailbox_settings').upsert({owner_id:owner,mailbox,enabled,daily_limit:dailyLimit},{onConflict:'owner_id,mailbox'}));return json(res,200,{saved:true});
    }
    if(action==='cancel'){check(await db.from('creative_os_send_queue').update({state:'cancelled',reason:'Cancelled by owner.',updated_at:now().toISOString()}).eq('owner_id',owner).eq('outbox_id',req.body?.id).eq('state','scheduled'));return json(res,200,{cancelled:true,message:'Pending item cancelled. An already claimed send may finish.'});}
@@ -211,4 +211,16 @@ export function createQueueHandler({env=process.env,makeDb=(url,key)=>createClie
    check(await db.rpc('schedule_creative_os_send',{p_owner:owner,p_id:req.body.id,p_at:req.body.at,p_zone:req.body.timezone}));return json(res,200,{scheduled:true,message:'Approved snapshot scheduled. Dispatch also requires an enabled mailbox, an active worker and a fresh inbox check.'});
   }catch(e){const known=messages[e.message]||({hunter_setup:'Configure HUNTER_API_KEY on the server.',hunter_error:'Check Hunter API access and credits.',website_required:'Save a valid company website first.',discovery_storage:'Apply the discovery migration first.',discovery_failed:'Wikidata is unavailable. Try again later.',discovery_conflict:'Another search completed. Refresh the list.',company_hold:'Outreach paused for this company or contact.',history_limit:'Send history exceeds 999 entries. Sequence review paused to avoid incomplete history.',sequence_changed:'Refresh the sequence before drafting.',inbox_hold:'Gmail found a reply or delivery issue. Review the conversation.',not_configured:'Connect Claude in App bridges.',provider_failed:'Claude could not generate the draft. Check the connection and usage limits.', worker_not_running:'No recent scheduler check was observed. Start or repair the cloud scheduler first.',scheduler_not_configured:'The owner must configure the scheduler before enabling this mailbox.',lead_missing:'Choose a saved lead.',sending_disabled:'Reviewed sending is not enabled.'})[e.message];return json(res,409,{error:known||(action==='draft'&&/^(Add research|Choose a saved|Draft generation needs|Draft generation failed|The draft was|The drafting service)/.test(e.message)?e.message:'This action failed. No automatic resend was started.')});}
  };
+}
+
+
+function workerConfigured(env){
+  return env.QUEUE_WORKER_SHA256 ? /^[a-f0-9]{64}$/.test(env.QUEUE_WORKER_SHA256) : (env.QUEUE_WORKER_SECRET?.length||0)>=32;
+}
+
+export function workerAuthorized(header,env){
+  if(!workerConfigured(env)||typeof header!=='string'||!header.startsWith('Bearer '))return false;
+  if(!env.QUEUE_WORKER_SHA256)return secretMatches(header,'Bearer '+env.QUEUE_WORKER_SECRET);
+  const digest=createHash('sha256').update(header.slice(7)).digest();
+  return timingSafeEqual(digest,Buffer.from(env.QUEUE_WORKER_SHA256,'hex'));
 }

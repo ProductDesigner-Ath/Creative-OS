@@ -216,3 +216,5 @@ Apply the booking holds migration first. Set CALCOM_OWNER_ID to the workspace ow
 
 ### Production daily discovery
 Vercel Cron runs at 03:00 UTC daily using CRON_SECRET on GET /api/queue/discovery-tick. Up to four enabled markets per run. A successful search earlier that UTC day skips the market. Use this instead of the optional Supabase discovery scheduler. Overview refreshes every five minutes. Only EU was enrolled initially. No emails are sent by discovery.
+
+Production Gmail workers use QUEUE_WORKER_SHA256, the lowercase SHA-256 hex digest of the Vault worker secret. It takes precedence over QUEUE_WORKER_SECRET for tick and reply-tick. Rotate both sides together. Discovery uses a separate Vercel Cron secret. Keep mailboxes paused until consent and sequence approval.

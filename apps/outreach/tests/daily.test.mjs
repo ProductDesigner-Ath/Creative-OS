@@ -12,3 +12,12 @@ test('daily discovery requires its own secret and skips empty schedules',async()
    assert.equal(res.statusCode,key===env.CRON_SECRET?200:401);
  }
 });
+
+import {createHash} from 'node:crypto';
+import {workerAuthorized} from '../lib/queue-server.mjs';
+test('Vault verifier accepts only the original worker credential',()=>{
+ const token='x'.repeat(64);
+ const env={QUEUE_WORKER_SHA256:createHash('sha256').update(token).digest('hex')};
+ assert.ok(workerAuthorized('Bearer '+token,env));
+ for(const value of [undefined,token,'Bearer '+env.QUEUE_WORKER_SHA256,'Bearer wrong'])assert.equal(workerAuthorized(value,env),false);
+});
