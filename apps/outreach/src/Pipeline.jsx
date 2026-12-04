@@ -1,3 +1,4 @@
+import Research from './Research.jsx';
 import React,{useState} from 'react';
 import {ChevronRight,CalendarDays,Plus} from 'lucide-react';
 import {Button} from '@/components/ui/button';
@@ -54,7 +55,7 @@ export function Attention({leads,show}){
   </Card>;
 }
 
-export function Pipeline({view,leads,open,add,filter,go}){
+export function Pipeline({client,data,commit,view,leads,open,add,filter,go}){
   const [search,setSearch]=useState('');
   const [reason,setReason]=useState(filter);
   const matches=l=>[l.company,l.contact,l.email,l.role,l.location,l.industry,l.market,l.department,l.authority,l.country,l.city]
@@ -84,11 +85,12 @@ export function Pipeline({view,leads,open,add,filter,go}){
       const first=group[0];
       return <details key={first.id} open={search.trim()?true:undefined}>
         <summary>{first.company} · {group.length} {group.length===1?'record':'records'}</summary>
+        <Research lead={group.find(l=>l.website)||first} client={client} data={data} commit={commit}/>
         {group.map(l=><Contact key={l.id} lead={l} open={open} detail={l.status}/>)}
         <Button variant="ghost" onClick={()=>add(first)}><Plus size={15}/>Add contact at {first.company}</Button>
       </details>;
     }}/>:<Pages key={search+reason} items={rows} empty={meetings?'No upcoming meetings. Set a meeting time in a lead record.':'No matching actions.'}
-      render={l=><Contact key={l.id} lead={l} open={open} detail={meetings?time(l):attentionReason(l)}/>}/>}
+      render={l=><div key={l.id}><Contact lead={l} open={open} detail={meetings?time(l):attentionReason(l)}/>{meetings && <Research lead={l} client={client} data={data} commit={commit} meeting/>}</div>}/>}
   </Card>;
 }
 
@@ -107,6 +109,16 @@ export function Knowledge({data,commit}){
   }
   const edits=data.writingEdits || [];
   return <>
+    <Card className="panel"><form className="pipe-form" onSubmit={e=>{
+      e.preventDefault();
+      const outreachLinks=Object.fromEntries(new FormData(e.currentTarget));
+      commit({...data,outreachLinks},'Saved outreach links');
+    }}>
+      <h2>Outreach links</h2>
+      <label>Website or portfolio URL<Input name="portfolio" type="url" pattern="https://.+" placeholder="https://" defaultValue={data.outreachLinks?.portfolio??'https://satavue.com/'}/></label>
+      <label>Meeting booking URL<Input name="booking" type="url" pattern="https://.+" placeholder="https://calendly.com/…" defaultValue={data.outreachLinks?.booking}/></label>
+      <Button>Save links</Button>
+    </form></Card>
     {edits.length>0 && <Card className="panel">
       <div className="section-head"><h2>Review writing edits · {edits.length}</h2></div>
       {edits.map(edit=><details key={edit.id}>

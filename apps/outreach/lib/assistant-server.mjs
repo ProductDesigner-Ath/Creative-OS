@@ -120,6 +120,7 @@ export function createAssistantHandler({env=process.env,makeDb=(u,k)=>createClie
    if(c.scope_type==='lead' && Array.isArray(doc.knowledge)){
      notes.push(...doc.knowledge.filter(entry=>entry.active===true).slice(0,15).map(({kind,text,why})=>({kind,text,why})));
    }
+   if(c.scope_type==='lead') notes.unshift({website:'https://satavue.com/',...doc.outreachLinks});
    const recalls=input.content.trim()?checked(await db.rpc('recall_creative_os_assistant',{p_owner:owner,p_type:c.scope_type,p_scope:c.scope_id,p_conversation:c.id,p_query:input.content})):[];
    const content=[{type:'input_text',text:'Saved reference context (bounded; may omit long fields):\n'+JSON.stringify({notes,context:getScope(c.scope_type,c.scope_id),recalls}).slice(0,48000)+'\nEnd saved reference context.'},{type:'input_text',text:input.content}];
    const fs=input.fileIds.length?checked(await db.from(prefix+'files').select('*').eq('owner_id',owner).eq('conversation_id',c.id).eq('status','ready').in('id',input.fileIds)):[];

@@ -45,5 +45,34 @@ test('Claude includes active knowledge and excludes archived entries',async()=>{
     assert.doesNotMatch(input[0].content,/archived/);
     return {reply:'',draft:{subject:'Example',body:'Hello'}};
   });
-  assert.equal(draft.body,'Hello');
+  assert.match(draft.body,/Website https:\/\/satavue\.com\//);
+});
+
+import {approvedItems,threadHeaders} from '../lib/followups.mjs';
+import {mimeMessage} from '../lib/outreach-server.mjs';
+import {findMarketing} from '../lib/research.mjs';
+
+test('approved steps keep separate unsubscribe links and reference the original Gmail thread',async()=>{
+  const items=approvedItems([3,7,15].map(day=>({day,body:'Hello',at:'2027-01-01T10:00:00Z'})),{APP_URL:'https://example.org',OUTREACH_POSTAL_ADDRESS:'Test address'});
+  assert.equal(new Set(items.map(item=>item.hash)).size,3);
+  const message={...items[0],original_id:'original',recipient:'buyer@example.org',mailbox:'sagorika@satavuestudio.com',subject:'A question',lead_id:'a'};
+  const chain={select:()=>chain,eq:()=>chain,single:async()=>({data:{...message,provider_id:'provider',status:'sent'}})};
+  const get=labels=>threadHeaders({from:()=>chain},{message,owner_id:'owner'},'fixture',async(_,path)=>path.startsWith('threads/')?
+    {messages:labels.map(label=>({labelIds:[label]}))}:{threadId:'thread',payload:{headers:[{name:'Message-ID',value:'<original@example.org>'}]}});
+  const headers=await get(['SENT']);
+  assert.equal(headers.threadId,'thread');
+  const raw=Buffer.from(mimeMessage({...message,...headers}),'base64url').toString();
+  assert.match(raw,/In-Reply-To: <original@example.org>/);
+  assert.match(raw,/References: <original@example.org>/);
+  assert.equal((await get(['SENT','INBOX'])).reply,true);
+});
+
+test('marketing lookup filters invalid addresses and irrelevant roles',async()=>{
+  const person={department:'marketing',first_name:'A',position:'Marketing director',value:'a@example.org'};
+  const results=await findMarketing({website:'https://www.example.org/path'},{HUNTER_API_KEY:'fixture'},async url=>{
+    assert.equal(new URL(url).searchParams.get('domain'),'example.org');
+    return {ok:true,json:async()=>({data:{emails:[person,{...person,department:'sales'},{...person,verification:{status:'invalid'}}]}})};
+  });
+  assert.equal(results.length,1);
+  assert.equal(results[0].verification,'Unverified');
 });

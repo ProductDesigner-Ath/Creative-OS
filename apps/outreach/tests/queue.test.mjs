@@ -57,7 +57,7 @@ test('owner endpoints require auth, same origin and explicit scheduling confirma
 test('SQL scheduling enforces ownership, exact approval, private roles, due time, reply checks and caps',async()=>{
  const db=new PGlite();try{
  await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql as $$select null::uuid$$;insert into auth.users values('${owner}'),('${other}');create function public.test_clock() returns timestamptz language sql as $$select '2026-11-16T10:00:00Z'::timestamptz$$;`);
- for(const file of ['202611140001_workspace.sql','202611140002_gmail.sql','202611150001_outreach_sending.sql','202611160001_outreach_queue.sql','202612030001_booking_holds.sql','202612030002_discovery.sql'])await db.exec((await readFile(new URL('../../../supabase/migrations/'+file,import.meta.url),'utf8')).replaceAll('now()','public.test_clock()'));
+ for(const file of ['202611140001_workspace.sql','202611140002_gmail.sql','202611150001_outreach_sending.sql','202611160001_outreach_queue.sql','202612030001_booking_holds.sql','202612030002_discovery.sql','202612040001_threaded_sequences.sql'])await db.exec((await readFile(new URL('../../../supabase/migrations/'+file,import.meta.url),'utf8')).replaceAll('now()','public.test_clock()'));
  const setClock=timestamp=>db.exec(`create or replace function public.test_clock() returns timestamptz language sql as $$select '${timestamp}'::timestamptz$$`);
  await db.query('insert into creative_os_workspaces(owner_id,document) values($1,$2)',[owner,JSON.stringify({version:1,leads:[lead],tags:[],systems:[],events:[]})]);
  await db.query('insert into creative_os_gmail_connections(owner_id,email,refresh_token,scopes) values($1,$2,$3,$4)',[owner,mailbox,'encrypted',['https://www.googleapis.com/auth/gmail.send']]);
@@ -87,6 +87,17 @@ test('SQL scheduling enforces ownership, exact approval, private roles, due time
  await db.exec('update creative_os_mailbox_settings set daily_limit=10');await db.query("update creative_os_workspaces set document=jsonb_set(document,'{leads,0,body}','\"Changed\"') where owner_id=$1",[owner]);await assert.rejects(db.query('select claim_creative_os_scheduled($1,$2)',[owner,second]),/draft_changed/);
  await setClock('2026-11-16T12:20:00Z');await assert.rejects(db.query('select claim_creative_os_scheduled($1,$2)',[owner,second]),/schedule_missed/);
  assert.equal((await db.query('select expire_creative_os_queue() n')).rows[0].n,1);
+ await db.query("update creative_os_outbox set recipient=$1,status='sent',provider_id='gmail' where id=$2",[lead.email,first]);
+ const items=[3,7,15].map((day,i)=>({day,id:'00000000-0000-0000-0002-00000000000'+i,at:['2026-11-19','2026-11-23','2026-12-01'][i]+'T12:00:00Z',source:'Hello',body:'Hello',hash:'step'+i}));
+ const enrol=()=>db.query('select enrol_creative_os_sequence($1,$2,$3,$4)',[owner,first,'UTC',JSON.stringify(items)]);
+ await enrol();
+ await assert.rejects(enrol(),/sequence_changed/);
+ await setClock('2026-11-19T12:01:00Z');
+ const claim=()=>db.query('select claim_creative_os_followup($1,$2) result',[owner,items[0].id]);
+ await assert.rejects(claim(),/reply_check_required/);
+ await db.exec('update creative_os_send_queue set checked_at=public.test_clock()');
+ assert.equal((await claim()).rows[0].result.status,'sending');
+ await assert.rejects(claim(),/already_attempted/);
  for(const role of ['anon','authenticated']){await db.exec('set role '+role);await assert.rejects(db.query('select * from creative_os_send_queue'),/permission denied/);await assert.rejects(schedule(second),/permission denied/);await assert.rejects(db.query('select next_creative_os_scheduled()'),/permission denied/);await db.exec('reset role');}
  await db.exec('set role service_role');assert.equal((await db.query('select document from creative_os_workspaces')).rows.length,1);await assert.rejects(db.query('select claim_creative_os_send_base($1,$2)',[owner,second]),/permission denied/);
  }finally{await db.close();}

@@ -1,3 +1,4 @@
+import Research from './Research.jsx';
 import React,{useEffect,useState} from 'react';
 import {Card} from '@/components/ui/card';
 import {Button} from '@/components/ui/button';
@@ -22,7 +23,7 @@ export function useBookings(client){
   return {bookings,failed};
 }
 
-export function Bookings({bookings,failed,compact,leads,open,go}){
+export function Bookings({client,data,commit,bookings,failed,compact,leads,open,go}){
   const [page,setPage]=useState(0);
   const current=Math.min(page,Math.max(0,Math.ceil(bookings.length/10)-1));
   if(!bookings.length)return failed && !compact?<p className="pipe-empty">Booking sync unavailable. Check the Calendly migration and connection.</p>:null;
@@ -35,6 +36,7 @@ export function Bookings({bookings,failed,compact,leads,open,go}){
       const contacts=leads.filter(l=>l.email?.trim().toLowerCase()===item.email);
       return <div key={item.invitee} className="pipe-form">
         <strong>{item.name || item.email} · {new Date(item.starts_at).toLocaleString()}</strong>
+        {!compact && contacts.length===1 && <Research lead={contacts[0]} client={client} data={data} commit={commit} meeting/>}
         {contacts.length?contacts.map(lead=><Button key={lead.id} variant="outline" onClick={()=>open(lead)}>View {lead.company} · {lead.contact||lead.email}</Button>):<span>{item.email} · No matching contact</span>}
       </div>;
     })}
