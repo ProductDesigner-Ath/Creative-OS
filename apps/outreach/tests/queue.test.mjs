@@ -57,11 +57,19 @@ test('owner endpoints require auth, same origin and explicit scheduling confirma
 test('SQL scheduling enforces ownership, exact approval, private roles, due time, reply checks and caps',async()=>{
  const db=new PGlite();try{
  await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql as $$select null::uuid$$;insert into auth.users values('${owner}'),('${other}');create function public.test_clock() returns timestamptz language sql as $$select '2026-11-16T10:00:00Z'::timestamptz$$;`);
- for(const file of ['202611140001_workspace.sql','202611140002_gmail.sql','202611150001_outreach_sending.sql','202611160001_outreach_queue.sql'])await db.exec((await readFile(new URL('../../../supabase/migrations/'+file,import.meta.url),'utf8')).replaceAll('now()','public.test_clock()'));
+ for(const file of ['202611140001_workspace.sql','202611140002_gmail.sql','202611150001_outreach_sending.sql','202611160001_outreach_queue.sql','202612030001_booking_holds.sql','202612030002_discovery.sql','202612040001_threaded_sequences.sql'])await db.exec((await readFile(new URL('../../../supabase/migrations/'+file,import.meta.url),'utf8')).replaceAll('now()','public.test_clock()'));
  const setClock=timestamp=>db.exec(`create or replace function public.test_clock() returns timestamptz language sql as $$select '${timestamp}'::timestamptz$$`);
  await db.query('insert into creative_os_workspaces(owner_id,document) values($1,$2)',[owner,JSON.stringify({version:1,leads:[lead],tags:[],systems:[],events:[]})]);
  await db.query('insert into creative_os_gmail_connections(owner_id,email,refresh_token,scopes) values($1,$2,$3,$4)',[owner,mailbox,'encrypted',['https://www.googleapis.com/auth/gmail.send']]);
  let counter=0;async function review(){counter++;const value='00000000-0000-0000-0001-'+String(counter).padStart(12,'0');await db.query('insert into creative_os_outbox(id,owner_id,lead_id,mailbox,recipient,subject,body,source_body,fingerprint,unsubscribe_hash) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[value,owner,lead.id,mailbox,lead.email,lead.subject,message.body,lead.body,'fp'+counter,'hash'+counter]);return value;}
+ const held=await review();
+ const booking=cancel=>db.query('select record_creative_os_booking($1,$2,$3,$4,$5,$6)',[owner,'invitee1',lead.email,'A','2026-12-23T10:00:00Z',cancel]);
+ await booking(false);
+ await assert.rejects(db.query("update creative_os_outbox set status='sending' where id=$1",[held]),/company_hold/);
+ await booking(true);
+ await booking(false);
+ assert.equal((await db.query('select cancelled from creative_os_bookings')).rows[0].cancelled,true);
+ await db.query('delete from creative_os_outbox where id=$1',[held]);
  const first=await review();const schedule=(item,at='2026-11-16T11:00:00Z',zone='UTC',user=owner)=>db.query('select schedule_creative_os_send($1,$2,$3,$4)',[user,item,at,zone]);
  await assert.rejects(schedule(first),/reply_permission_required/);await db.query('update creative_os_gmail_connections set scopes=$1',[[READ_SCOPE,'https://www.googleapis.com/auth/gmail.send']]);
  await assert.rejects(schedule(first,'2026-11-16T18:00:00Z'),/outside_window/);await assert.rejects(schedule(first,undefined,'Bad/Timezone'),/invalid_timezone/);await assert.rejects(schedule(first,undefined,undefined,other),/review_missing/);
@@ -79,6 +87,17 @@ test('SQL scheduling enforces ownership, exact approval, private roles, due time
  await db.exec('update creative_os_mailbox_settings set daily_limit=10');await db.query("update creative_os_workspaces set document=jsonb_set(document,'{leads,0,body}','\"Changed\"') where owner_id=$1",[owner]);await assert.rejects(db.query('select claim_creative_os_scheduled($1,$2)',[owner,second]),/draft_changed/);
  await setClock('2026-11-16T12:20:00Z');await assert.rejects(db.query('select claim_creative_os_scheduled($1,$2)',[owner,second]),/schedule_missed/);
  assert.equal((await db.query('select expire_creative_os_queue() n')).rows[0].n,1);
+ await db.query("update creative_os_outbox set recipient=$1,status='sent',provider_id='gmail' where id=$2",[lead.email,first]);
+ const items=[3,7,15].map((day,i)=>({day,id:'00000000-0000-0000-0002-00000000000'+i,at:['2026-11-19','2026-11-23','2026-12-01'][i]+'T12:00:00Z',source:'Hello',body:'Hello',hash:'step'+i}));
+ const enrol=()=>db.query('select enrol_creative_os_sequence($1,$2,$3,$4)',[owner,first,'UTC',JSON.stringify(items)]);
+ await enrol();
+ await assert.rejects(enrol(),/sequence_changed/);
+ await setClock('2026-11-19T12:01:00Z');
+ const claim=()=>db.query('select claim_creative_os_followup($1,$2) result',[owner,items[0].id]);
+ await assert.rejects(claim(),/reply_check_required/);
+ await db.exec('update creative_os_send_queue set checked_at=public.test_clock()');
+ assert.equal((await claim()).rows[0].result.status,'sending');
+ await assert.rejects(claim(),/already_attempted/);
  for(const role of ['anon','authenticated']){await db.exec('set role '+role);await assert.rejects(db.query('select * from creative_os_send_queue'),/permission denied/);await assert.rejects(schedule(second),/permission denied/);await assert.rejects(db.query('select next_creative_os_scheduled()'),/permission denied/);await db.exec('reset role');}
  await db.exec('set role service_role');assert.equal((await db.query('select document from creative_os_workspaces')).rows.length,1);await assert.rejects(db.query('select claim_creative_os_send_base($1,$2)',[owner,second]),/permission denied/);
  }finally{await db.close();}
