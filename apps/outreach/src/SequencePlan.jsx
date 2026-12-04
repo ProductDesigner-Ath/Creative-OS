@@ -4,7 +4,7 @@ import {Input} from '@/components/ui/input';
 import {Textarea} from '@/components/ui/textarea';
 import Feedback from './Feedback.jsx';
 import {localTime} from '../lib/pipeline.mjs';
-import {days} from '../lib/sequences.mjs';
+import {days,timingIssue} from '../lib/sequences.mjs';
 import {queueRequest} from './queue-request.mjs';
 
 function suggestedDate(initial,day){
@@ -20,6 +20,7 @@ export default function SequencePlan({row,client,settings,refresh}){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [items,setItems]=useState(()=>days.map(day=>({day,at:suggestedDate(row.first.attempted_at,day),body:''})));
+  const issues=items.map(item=>timingIssue(row.first.attempted_at,item.day,item.at));
   const plan=settings.plans.filter(item=>item.original_id===row.first.id);
   if(plan.length)return <div>{plan.sort((a,b)=>a.sequence_day-b.sequence_day).map(item=>{
     const job=item.creative_os_send_queue;
@@ -56,18 +57,19 @@ export default function SequencePlan({row,client,settings,refresh}){
   return <form className="pipe-form" onSubmit={schedule}>
     <strong>{row.first.mailbox} → {row.first.recipient}</strong>
     <span>Subject · {row.first.subject}</span>
-    <small>Monday to Friday, 09:00–17:00 · {zone}. Weekend dates move to Monday.</small>
+    <small>Monday to Friday, 09:00–17:00 · {zone}. Suggested weekend dates move to Monday.</small>
     <Button type="button" variant="outline" disabled={busy} onClick={generate}>Draft empty messages with Claude</Button>
-    {items.map(item=><fieldset disabled={busy} key={item.day}>
+    {items.map((item,index)=><fieldset disabled={busy} key={item.day}>
       <legend>Day {item.day}</legend>
       <Input required aria-label={'Day '+item.day+' time'} type="datetime-local" value={item.at} onChange={e=>update(item.day,{at:e.target.value})}/>
+      {issues[index] && <Feedback tone="warning">{issues[index]}</Feedback>}
       <Textarea required aria-label={'Day '+item.day+' message'} rows={5} value={item.body} onChange={e=>update(item.day,{body:e.target.value})}/>
       {item.warnings?.map((w,i)=><small key={i}>{w}</small>)}
     </fieldset>)}
     <small>Each email includes Satavue · {settings.footer || 'Postal address required'} · a unique unsubscribe link.</small>
     {!settings.enabled && <Feedback tone="warning">Automatic follow-ups are disabled on the server.</Feedback>}
     {error && <Feedback tone="error">{error}</Feedback>}
-    <Button disabled={!settings.enabled||busy||!settings.footer}>Approve and schedule all three emails</Button>
+    <Button disabled={issues.some(Boolean)||!settings.enabled||busy||!settings.footer}>Approve and schedule all three emails</Button>
     <Button type="button" variant="ghost" disabled={busy} onClick={()=>setEditing(false)}>Close</Button>
   </form>;
 }

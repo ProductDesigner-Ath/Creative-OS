@@ -39,3 +39,15 @@ export function sequenceRows(leads,history,now=Date.now()){
   }
   return rows.sort((a,b)=>(a.due??Infinity)-(b.due??Infinity));
 }
+
+export function timingIssue(initial,day,at,now=Date.now()){
+  const slot=new Date(at);
+  const earliest=Date.parse(initial)+day*86400000;
+  const end=earliest+4*86400000;
+  if(now+120000>=end)return 'This follow-up window has expired. Review the contact manually.';
+  if(!Number.isFinite(slot.getTime()))return 'Choose a valid date and time.';
+  if(slot<now+120000)return 'Choose a time at least two minutes from now.';
+  if(slot<earliest || slot>=end)return 'Choose a time from '+new Date(earliest).toLocaleString()+' to before '+new Date(end).toLocaleString()+'.';
+  if([0,6].includes(slot.getDay())||slot.getHours()<9||slot.getHours()>=17)return 'Choose a weekday from 09:00 to before 17:00.';
+  return '';
+}
