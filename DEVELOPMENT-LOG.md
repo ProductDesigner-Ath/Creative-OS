@@ -704,6 +704,9 @@ Production HTML returned 200. Supabase Auth failed DNS resolution locally and th
 GitHub main received 3039773. Vercel creative-os reported success. The production page at https://creative-os-drab-five.vercel.app/ served index-BIS8eufX.js containing the per-app install controls, startup session check and sign-in service error. The separate outreach deployment reported failure (dpl_Dyoni7LodQYsN5UHAuHKUqr2rpGs). Its cause remains unverified.
 Login remains unresolved. Public DNS returned NXDOMAIN for the configured Supabase hostname. Check project status in the authenticated dashboard, confirm the configured URL and retest sign-in and workspace loading. Hosted bridge verification requires a working session and the updated companion. Local checks are recorded above.
 
+## 2026-12-03 - Production deployment check
+The legacy outreach project ran npm run build in the repository root and failed. Its Git integration was disconnected. The primary creative-os project uses apps/outreach. The first subsequent preview passed with one Vercel check. The previous main commit retained the old failed check. This documentation update triggers a fresh production build.
+
 ## 2026-12-03 — Outreach foundation
 Overview previously listed every pending lead. It now shows up to five action groups. Open a group or View all for search, filters and 10/25/50-row pagination. Companies groups by normalised company name. Expand a company to add another contact. CSV and lead records support industry, department, authority, LinkedIn, city and country. Companies sharing a name can appear together. No destructive migration.
 Enter a local meeting time on the lead to set Call booked. Upcoming meetings appear in the header and Overview and open the contact sheet. These are manual records. Calendly sync, unread notifications, cancellation handling and automatic company-wide sequence holds remain pending.
@@ -719,3 +722,5 @@ Pushes triggered both projects. The outreach build for 411bdbe ran npm run build
 
 ## 2026-12-04 — Outreach delivery and research
 Added reviewed day 3/7/15 Gmail thread scheduling, reply polling, Hunter contact review, Claude research and meeting briefs, website and booking settings and conversion summaries. The supplied Satavue URL returns a coming-soon page. Booking URL pending. Local UI verified Knowledge, Companies and Overview. Vite passed with a bundle warning. 51 root and 54 outreach tests passed, including database claims, duplicate enrollment, threading and contact filtering. No live messages or AE changes. Supabase CLI authorization, production migration, workers, Calendly and Hunter setup and signed-in verification remain pending. See apps/outreach/DEPLOYMENT.md.
+
+2026-12-04 — Default new outreach drafts to https://cal.com/sataview/15min. Saved settings take precedence. Cal.com events require a separate webhook. Outreach build and 54 tests passed.
