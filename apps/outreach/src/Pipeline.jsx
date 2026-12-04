@@ -116,7 +116,7 @@ export function Knowledge({data,commit}){
     }}>
       <h2>Outreach links</h2>
       <label>Website or portfolio URL<Input name="portfolio" type="url" pattern="https://.+" placeholder="https://" defaultValue={data.outreachLinks?.portfolio??'https://satavue.com/'}/></label>
-      <label>Meeting booking URL<Input name="booking" type="url" pattern="https://.+" placeholder="https://calendly.com/…" defaultValue={data.outreachLinks?.booking}/></label>
+      <label>Meeting booking URL<Input name="booking" type="url" pattern="https://.+" placeholder="https://cal.com/…" defaultValue={data.outreachLinks?.booking??'https://cal.com/sataview/15min'}/></label>
       <Button>Save links</Button>
     </form></Card>
     {edits.length>0 && <Card className="panel">
