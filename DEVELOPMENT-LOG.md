@@ -728,3 +728,5 @@ Added reviewed day 3/7/15 Gmail thread scheduling, reply polling, Hunter contact
 2026-12-04 — Added signed Cal.com booking events and shared dashboard labels. Build and 55 tests passed. Production configuration pending.
 
 2026-12-04 — Applied queue, booking, discovery and sequence migrations in production via SQL editor. Verified 16 RLS tables. Enrolled EU and added Vercel daily discovery with Overview status. Build and 56 tests passed. Cal.com owner configured, signing key pending.
+
+2026-12-04 — Added follow-up time validation for days 3, 7 and 15. Build and 57 tests passed. Gmail read consent and production scheduler activation pending. No mail sent.
