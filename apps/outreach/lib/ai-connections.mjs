@@ -1,4 +1,4 @@
-import {createClient} from '@supabase/supabase-js';
+import {serverDb,json,requireOwner} from './http-server.mjs';
 import {seal,unseal} from './gmail-server.mjs';
 const table='creative_os_ai_connections';
 export const PROVIDERS=['openai','anthropic','higgsfield'];
@@ -34,15 +34,15 @@ export async function verifyConnection(provider,apiKey,model,fetcher=fetch){
  if(provider==='higgsfield'){if(typeof result.upload_url!=='string'||!result.upload_url.startsWith('https://'))throw Error('verification_unavailable');}
  else if(result.id!==model)throw Error('model_unavailable');
 }
-export function createConnectionsHandler({env=process.env,makeDb=(u,k)=>createClient(u,k,{auth:{persistSession:false,autoRefreshToken:false}}),verify=verifyConnection}={}){
+export function createConnectionsHandler({env=process.env,makeDb=serverDb,verify=verifyConnection}={}){
  return async(req,res)=>{
- res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');const send=(s,b)=>{res.statusCode=s;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(b));};
+ res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');const send=json.bind(null,res);
  try{
   const action=req.query?.action;if(!['status','connect','check','disconnect'].includes(action))return send(404,{error:'Not found.'});
   if(req.method!==(action==='status'?'GET':'POST'))return send(405,{error:'Method not allowed.'});
   if(!env.APP_URL||!env.SUPABASE_URL||!env.SUPABASE_SECRET_KEY)throw Error('server_setup');
   if(req.method==='POST'&&req.headers.origin!==new URL(env.APP_URL).origin)return send(403,{error:'Open this action from Creative OS.'});
-  const db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY),jwt=req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];if(!jwt)return send(401,{error:'Sign in to Creative OS.'});const auth=await db.auth.getUser(jwt);if(auth.error||!auth.data?.user)return send(401,{error:'Sign in again.'});const owner=auth.data.user.id;
+  const db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY);const owner=await requireOwner(req,res,db);if(!owner)return;
   if(action==='status')return send(200,{providers:await providerStatus(db,owner,env)});
   const {provider,apiKey,model='',revision}=req.body||{};if(!PROVIDERS.includes(provider))throw Error('invalid_provider');
   if(action==='connect'){

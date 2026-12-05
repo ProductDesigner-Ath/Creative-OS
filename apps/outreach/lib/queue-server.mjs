@@ -5,14 +5,13 @@ import {companyKey} from './pipeline.mjs';
 import {providerStatus} from './ai-connections.mjs';
 import {claudeDraft} from './claude-drafts.mjs';
 import {companyHold,sequenceRows} from './sequences.mjs';
-import {createClient} from '@supabase/supabase-js';
+import {serverDb,json,requireOwner} from './http-server.mjs';
 import {OAuth2Client} from 'google-auth-library';
 import {timingSafeEqual,createHash} from 'node:crypto';
 import {MAILBOXES,settings,unseal} from './gmail-server.mjs';
 import {mimeMessage,emailAddress} from './outreach-server.mjs';
 import {draftEvidence,generateDraft} from './draft-generator.mjs';
 export const READ_SCOPE='https://www.googleapis.com/auth/gmail.readonly';
-const json=(res,status,body)=>{res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(body));};
 function check(result){if(result.error){const code=String(result.error.message||'');const known=['sequence_changed','company_hold','review_missing','review_expired','invalid_schedule','invalid_timezone','outside_window','recipient_suppressed','reply_permission_required','initial_contact_only','contact_already_queued','schedule_spacing','schedule_limit','already_attempted','not_due','schedule_missed','mailbox_paused','reply_check_required','daily_limit','spacing_limit','draft_changed','lead_not_approved','mailbox_disconnected'].find(k=>code.includes(k));throw Error(known||'queue_storage_unavailable');}return result.data;}
 const messages={review_missing:'Review a saved draft first.',review_expired:'Review this draft again before scheduling.',invalid_schedule:'Choose a time between two minutes and 30 days from now.',invalid_timezone:'Choose a valid IANA timezone.',outside_window:'Use Monday–Friday, 09:00–17:00 in the displayed timezone.',recipient_suppressed:'This recipient is on do-not-contact.',reply_permission_required:'Enable reply checks for this mailbox in Mailboxes first.',initial_contact_only:'This contact already has an attempted email. Follow-up automation is not enabled.',contact_already_queued:'This contact already has a queued or attempted initial email.',schedule_spacing:'Leave at least 30 minutes between this mailbox’s scheduled messages.',schedule_limit:'This day already has the mailbox’s allowed number of scheduled emails.',queue_storage_unavailable:'Queue storage is unavailable. Apply the scheduler migration and check server access.',mailbox_disconnected:'Reconnect the outreach mailbox.',draft_changed:'The saved draft changed. Review it again.',lead_not_approved:'Set the saved email stage to Approved to send before reviewing.',already_attempted:'This item has already been claimed. Check history before another action.',not_due:'This message is not due yet.',schedule_missed:'The scheduled window was missed. Review and schedule again.',mailbox_paused:'This mailbox is paused.',reply_check_required:'A fresh reply check is required.',daily_limit:'The rolling daily allowance is reached.',spacing_limit:'The mailbox is waiting for its next sending slot.'};
 function secretMatches(value,expected){if(typeof value!=='string'||typeof expected!=='string'||expected.length<32)return false;const h=s=>createHash('sha256').update(s).digest();return timingSafeEqual(h(value),h(expected));}
@@ -38,7 +37,7 @@ export async function inspectRecipient(token,row){
  return 'clear';
 }
 async function submit(token,row){const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({raw:mimeMessage(row),threadId:row.threadId}),signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('send_unknown');const value=await r.json();if(typeof value.id!=='string'||!value.id)throw Error('send_unknown');return value.id;}
-export function createQueueHandler({env=process.env,makeDb=(url,key)=>createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}),getToken=authorize,inspect=inspectRecipient,deliver=submit,draft=generateDraft,now=()=>new Date()}={}){
+export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=authorize,inspect=inspectRecipient,deliver=submit,draft=generateDraft,now=()=>new Date()}={}){
  return async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');
   let config;
@@ -131,8 +130,7 @@ export function createQueueHandler({env=process.env,makeDb=(url,key)=>createClie
     return json(res,200,{state:'sent',message:'Accepted by Gmail; delivery is not confirmed.'});
    }
    if(req.method==='POST'&&req.headers.origin!==config.origin)return json(res,403,{error:'Open this action from Creative OS.'});
-   const jwt=req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];if(!jwt)return json(res,401,{error:'Sign in to Creative OS.'});
-   const auth=await db.auth.getUser(jwt);if(auth.error||!auth.data?.user)return json(res,401,{error:'Sign in again.'});const owner=auth.data.user.id;
+   const owner=await requireOwner(req,res,db);if(!owner)return;
    if(action==='enrich'||action==='brief'){
     const workspace=check(await db.from('creative_os_workspaces').select('document').eq('owner_id',owner).maybeSingle());
     const lead=workspace?.document?.leads.find(item=>item.id===req.body?.leadId);

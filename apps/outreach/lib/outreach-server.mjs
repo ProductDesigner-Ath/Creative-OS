@@ -1,5 +1,5 @@
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
-import {createClient} from '@supabase/supabase-js';
+import {serverDb,json,requireOwner} from './http-server.mjs';
 import {OAuth2Client} from 'google-auth-library';
 import {MAILBOXES,settings,unseal} from './gmail-server.mjs';
 
@@ -33,13 +33,12 @@ export function mimeMessage(row){
 }
 const errors={company_hold:'Company outreach paused after a reply, booking or exclusion.',scheduled_use_queue:'This message is scheduled. Manage or cancel it in Drafts & schedule.',invalid_recipient:'Use one valid recipient email address.',lead_missing:'Save a real lead first.',lead_not_approved:'Set the saved lead’s email stage to Approved to send or Follow-up due.',invalid_subject:'Add a subject of up to 180 characters without line breaks.',invalid_message:'Add a plain-text message smaller than 20 KB.',recipient_suppressed:'This recipient is on your do-not-contact list.',mailbox_disconnected:'Connect the selected outreach mailbox first.',review_missing:'Review this message first.',review_expired:'The review expired. Review the message again.',already_attempted:'This message has already been attempted. Check history before taking any further action.',draft_changed:'The saved draft changed. Review the current version.',daily_limit:'This mailbox has reached its daily sending allowance. Check the sending controls.',spacing_limit:'Wait at least 60 seconds between sends from this mailbox.',sending_disabled:'Reviewed sending is not enabled in Production.',sender_address_missing:'The owner must configure OUTREACH_POSTAL_ADDRESS before sending.',storage_unavailable:'Sending storage is unavailable. Apply the outreach migration and check server access.'};
 function checked(result){if(result.error){const code=Object.keys(errors).find(k=>result.error.message?.includes(k));throw Error(code||'storage_unavailable');}return result.data;}
-function json(res,status,body){res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(body));}
 function publicMessage(row){const {id,lead_id,mailbox,recipient,subject,body,status,reviewed_at,attempted_at,provider_id}=row;return {id,lead_id,mailbox,recipient,subject,body,status,reviewed_at,attempted_at,provider_id};}
 function unsubscribePage(res,token,complete=false){
  res.setHeader('Content-Type','text/html; charset=utf-8');res.statusCode=200;
  res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Satavue email preferences</title><body><main><h1>${complete?'You are unsubscribed':'Stop outreach emails'}</h1><p>${complete?'This address is now on the sender’s do-not-contact list. A message already being sent may still arrive.':'Confirm to stop future outreach from this workspace across both outreach mailboxes.'}</p>${complete?'':`<form method="post" action="/api/outreach/unsubscribe?token=${token}"><button type="submit">Unsubscribe</button></form>`}</main></body></html>`);
 }
-export function createOutreachHandler({env=process.env,makeDb=(url,key)=>createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}),authorize=async row=>{
+export function createOutreachHandler({env=process.env,makeDb=serverDb,authorize=async row=>{
  const oauth=new OAuth2Client(env.GOOGLE_CLIENT_ID,env.GOOGLE_CLIENT_SECRET);
  oauth.setCredentials({refresh_token:unseal(row.refresh_token,settings(env).key,row.owner_id,row.email)});
  const {token}=await oauth.getAccessToken();if(!token)throw Error('mailbox_disconnected');return token;
@@ -66,10 +65,7 @@ export function createOutreachHandler({env=process.env,makeDb=(url,key)=>createC
    }
    if(req.method!==(action==='status'?'GET':'POST'))return json(res,405,{error:'Method not allowed.'});
    if(req.method==='POST'&&req.headers.origin!==config.origin)return json(res,403,{error:'Open this action from Creative OS.'});
-   const jwt=req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
-   if(!jwt)return json(res,401,{error:'Sign in to Creative OS.'});
-   const {data,error}=await db.auth.getUser(jwt);if(error||!data?.user)return json(res,401,{error:'Sign in again.'});
-   const owner=data.user.id;
+   const owner=await requireOwner(req,res,db);if(!owner)return;
    if(action==='status'){
     const rows=checked(await db.from('creative_os_outbox').select('id,lead_id,mailbox,recipient,subject,status,reviewed_at,attempted_at,provider_id').eq('owner_id',owner).order('reviewed_at',{ascending:false}).limit(100));
     const suppressions=checked(await db.from('creative_os_suppressions').select('email,reason,created_at').eq('owner_id',owner).order('created_at',{ascending:false}).limit(100));

@@ -1,5 +1,5 @@
 import {createHmac,timingSafeEqual} from 'node:crypto';
-import {createClient} from '@supabase/supabase-js';
+import {bookingHandler} from '../lib/http-server.mjs';
 
 export const config={api:{bodyParser:false}};
 
@@ -17,26 +17,4 @@ export function events(raw,signature,key){
     ? [row,{...row,p_invitee:'calcom:'+old,p_cancel:true}] : [row];
 }
 
-export default async function handler(req,res){
-  if(req.method!=='POST') return res.status(405).end();
-  const {CALCOM_SIGNING_KEY:key,CALCOM_OWNER_ID:owner,SUPABASE_URL:url,SUPABASE_SECRET_KEY:secret}=process.env;
-  if(!key||!owner||!url||!secret) return res.status(503).end();
-  const chunks=[];
-  let size=0;
-  for await(const chunk of req){
-    const bytes=Buffer.from(chunk);
-    size+=bytes.length;
-    if(size>262144) return res.status(413).end();
-    chunks.push(bytes);
-  }
-  let rows;
-  try {rows=events(Buffer.concat(chunks),req.headers['x-cal-signature-256'],key);}
-  catch {return res.status(400).end();}
-  if(!rows) return res.status(401).end();
-  const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
-  for(const row of rows){
-    const {error}=await db.rpc('record_creative_os_booking',{p_owner:owner,...row});
-    if(error) return res.status(503).end();
-  }
-  return res.status(204).end();
-}
+export default bookingHandler('CALCOM','x-cal-signature-256',events);

@@ -734,3 +734,5 @@ Added reviewed day 3/7/15 Gmail thread scheduling, reply polling, Hunter contact
 2026-12-04 — Installed production pg_cron and pg_net, provisioned Vault and Vercel verifier, configured Hunter. 58 tests and build passed. Mail delivery remains paused.
 
 2026-12-04 — Verified both Gmail scheduler endpoints returned HTTP 200 with a fresh heartbeat and sending paused. Configured Cal.com production signing variable. Provider delivery requires verification.
+
+2026-12-05 — Consolidated five API authentication paths and two booking handlers. Malformed OAuth cookies could throw when character and byte lengths differed. Validate hex before constant-time comparison. Generated the assistant installer from source migrations, verified identical bytes, and pinned the UI download to the previous SQL snapshot. Regenerate and refresh that link if the schema changes. 51 root and 61 outreach tests passed, production build passed, npm production audit clean. No AE changes. Verify deployed request rejection before relying on release.

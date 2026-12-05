@@ -83,3 +83,9 @@ test('reply access is optional and a declined read scope never overwrites the ex
  const handler=createHandler({env,makeDb:()=>db,makeOAuth:()=>oauth});const res=response();await handler({method:'GET',query:{action:'callback',state,code:'code'},headers:{cookie:'__Secure-creative_os_gmail='+hash(state)}},res);
  assert.match(res.headers.Location,/permission_required/);assert.equal(writes,0);assert(!SCOPES.includes('https://www.googleapis.com/auth/gmail.readonly'));
 });
+
+test('OAuth state rejects non-string values and malformed multibyte cookies',()=>{
+ const state='a'.repeat(64);
+ assert.equal(validState([state],hash(state)),false);
+ assert.equal(validState(state,'é'.repeat(64)),false);
+});
