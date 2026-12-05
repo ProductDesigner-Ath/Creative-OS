@@ -1,5 +1,5 @@
 import {createHash,randomBytes,createCipheriv,createDecipheriv,timingSafeEqual} from 'node:crypto';
-import {createClient} from '@supabase/supabase-js';
+import {serverDb,json,requireOwner} from './http-server.mjs';
 import {OAuth2Client} from 'google-auth-library';
 
 export const MAILBOXES=['sagorika@satavuestudio.com','sagorika@withsatavue.com'];
@@ -26,13 +26,12 @@ export function unseal(value,key,owner,email){
  decipher.setAAD(Buffer.from(owner+'\n'+email));decipher.setAuthTag(b.subarray(-16));
  return Buffer.concat([decipher.update(b.subarray(12,-16)),decipher.final()]).toString('utf8');
 }
-function equal(a,b){return typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b));}
-export function validState(state,cookie){return /^[a-f0-9]{64}$/.test(state||'')&&equal(hash(state),cookie);}
-function json(res,status,body){res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(body));}
+const isState=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+export function validState(state,cookie){return isState(state)&&isState(cookie)&&timingSafeEqual(Buffer.from(hash(state)),Buffer.from(cookie));}
 function cookie(res,value,maxAge=600){res.setHeader('Set-Cookie',`${COOKIE}=${value}; Path=/api/gmail; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`);}
 function done(res,origin,result){cookie(res,'',0);res.statusCode=303;res.setHeader('Location',origin+'/?gmail='+result);res.end();}
 function dbResult(result){if(result.error)throw new Error('storage_error');return result.data;}
-export function createHandler({env=process.env,makeDb=(url,key)=>createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}),makeOAuth=(id,secret,callback)=>new OAuth2Client(id,secret,callback)}={}){
+export function createHandler({env=process.env,makeDb=serverDb,makeOAuth=(id,secret,callback)=>new OAuth2Client(id,secret,callback)}={}){
  return async function handler(req,res){
   res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');
   let config;
@@ -65,11 +64,7 @@ export function createHandler({env=process.env,makeDb=(url,key)=>createClient(ur
     return done(res,config.origin,'connected');
    }
    if(req.method==='POST'&&req.headers.origin!==config.origin)return json(res,403,{error:'Open this action from Creative OS.'});
-   const bearer=req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
-   if(!bearer)return json(res,401,{error:'Sign in again to connect Gmail.'});
-   const {data,error}=await db.auth.getUser(bearer);
-   if(error||!data?.user)return json(res,401,{error:'Sign in again to connect Gmail.'});
-   const owner=data.user.id;
+   const owner=await requireOwner(req,res,db,'Sign in again to connect Gmail.');if(!owner)return;
    if(action==='status'){
     const rows=dbResult(await db.from('creative_os_gmail_connections').select('email,connected_at,checked_at,scopes').eq('owner_id',owner));
     return json(res,200,{connections:rows.map(({scopes,...row})=>({...row,replyAccess:scopes?.includes(REPLY_SCOPE)||false}))});

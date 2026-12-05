@@ -53,7 +53,7 @@ test('actual connection migration denies browser credentials and protects revisi
 test('combined assistant setup runs on the real schema and is safe to rerun without losing conversations',async()=>{
  const db=new PGlite();try{
  await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);insert into auth.users values('${owner}');create table creative_os_workspaces(owner_id uuid,document jsonb);create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`);
- const sql=await readFile(new URL('../../../supabase/setup/ai_assistant.sql',import.meta.url),'utf8');await db.exec(sql);
+ const {setupSQL:sql}=await import('../../../supabase/setup/ai_assistant.mjs');await db.exec(sql);
  await db.query('insert into creative_os_assistant_conversations(id,owner_id,scope_type,title,provider,model) values($1,$2,$3,$4,$5,$6)',[other,owner,'studio','Retained conversation','anthropic','exact-model']);
  await db.exec(sql);const result=await db.query('select title,provider from creative_os_assistant_conversations');assert.equal(result.rows.length,1);assert.equal(result.rows[0].provider,'anthropic');
  }finally{await db.close();}

@@ -1,5 +1,5 @@
 import {providerStatus,resolveConnection} from './ai-connections.mjs';
-import {createClient} from '@supabase/supabase-js';
+import {serverDb,json,requireOwner} from './http-server.mjs';
 import {randomUUID,createHash} from 'node:crypto';
 const prefix='creative_os_assistant_', bucket='creative-os-assistant';
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x);
@@ -48,10 +48,10 @@ export async function respondClaude(input,env,fetcher=fetch){
  const response=await fetcher('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':env.ANTHROPIC_API_KEY,'anthropic-version':'2023-06-01','Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(45000),body:JSON.stringify({model:env.ANTHROPIC_MODEL,max_tokens:3600,system:instructions,messages:input.map(m=>({role:m.role,content:claudeContent(m.content)})),output_config:{format:{type:'json_schema',schema}}})});
  if(!response.ok)throw Error('provider_failed');const output=await response.json();try{return validateReply(JSON.parse(output.content?.filter(x=>x.type==='text').map(x=>x.text).join('')));}catch{throw Error('provider_failed');}
 }
-export function createAssistantHandler({env=process.env,makeDb=(u,k)=>createClient(u,k,{auth:{persistSession:false,autoRefreshToken:false}}),generate=respond,generateClaude=respondClaude}={}){
+export function createAssistantHandler({env=process.env,makeDb=serverDb,generate=respond,generateClaude=respondClaude}={}){
  return async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');
- const send=(status,body)=>{res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(body));};
+ const send=json.bind(null,res);
  let db,owner,turn;
  try{
   if(!env.APP_URL||!env.SUPABASE_URL||!env.SUPABASE_SECRET_KEY)throw Error('server_setup');
@@ -59,8 +59,7 @@ export function createAssistantHandler({env=process.env,makeDb=(u,k)=>createClie
   if(![...reads,'create','message','remember','file-init','file-complete','file-link','delete'].includes(action))return send(404,{error:'Not found.'});
   if(req.method!==(reads.includes(action)?'GET':'POST'))return send(405,{error:'Method not allowed.'});
   if(req.method==='POST'&&req.headers.origin!==new URL(env.APP_URL).origin)return send(403,{error:'Open this action from Creative OS.'});
-  db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY);const jwt=req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
-  if(!jwt)return send(401,{error:'Sign in to Creative OS.'});const auth=await db.auth.getUser(jwt);if(auth.error||!auth.data?.user)return send(401,{error:'Sign in again.'});owner=auth.data.user.id;
+  db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY);owner=await requireOwner(req,res,db);if(!owner)return;
   const input=req.method==='GET'?req.query:req.body||{};
   const workspace=checked(await db.from('creative_os_workspaces').select('document').eq('owner_id',owner).maybeSingle());
   const doc=workspace?.document||{};
