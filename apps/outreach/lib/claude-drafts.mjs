@@ -1,10 +1,11 @@
+import {rankedNotes} from './signals.mjs';
 import {respondClaude} from './assistant-server.mjs';
 import {resolveConnection} from './ai-connections.mjs';
 import {validateGeneratedDraft} from './draft-generator.mjs';
 
 export async function claudeDraft(db,owner,env,evidence,document,step,respond=respondClaude){
   const credentials=await resolveConnection(db,owner,'anthropic',env,{optional:true});
-  const notes=(document.knowledge||[]).filter(note=>note.active).slice(0,15)
+  const notes=rankedNotes(document.knowledge,evidence).slice(0,15)
     .map(({kind,text,why})=>({kind,text,why}));
   const direction={
     0:'Introduce one relevant service and invite a short meeting. Include the saved portfolio and booking links when available.',

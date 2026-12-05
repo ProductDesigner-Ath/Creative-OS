@@ -1,3 +1,5 @@
+import {domainHealth,classifyReply} from './intelligence.mjs';
+import {publicFeed} from './public-posts.mjs';
 import {findMarketing,researchBrief} from './research.mjs';
 import {approvedItems,threadHeaders} from './followups.mjs';
 import {discoveryRun} from './discovery-server.mjs';
@@ -42,14 +44,14 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
   res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');
   let config;
   try {
-   const independent=['brief','enrich','discover','discovery-tick','drafting-status','history'].includes(req.query?.action) || (req.query?.action==='draft' && !req.body?.step);
+   const independent=['signals','brief','enrich','discover','discovery-tick','drafting-status','history'].includes(req.query?.action) || (req.query?.action==='draft' && !req.body?.step);
    if(independent){
     const url=new URL(env.APP_URL);
     if(url.protocol!=='https:' || url.origin!==env.APP_URL || !env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY)throw Error('setup_required');
     config={origin:url.origin};
    }else config=settings(env);
   } catch {return json(res,503,{error:'Server setup is incomplete.'});}
-  const action=req.query?.action;if(!['status','history','drafting-status','draft','slot','schedule','settings','brief','enrich','cancel','enrol','tick','reply-tick','discover','discovery-tick'].includes(action))return json(res,404,{error:'Not found.'});
+  const action=req.query?.action;if(!['status','history','drafting-status','draft','slot','schedule','settings','reply-review','domain-health','signals','brief','enrich','cancel','enrol','tick','reply-tick','discover','discovery-tick'].includes(action))return json(res,404,{error:'Not found.'});
   const daily=action==='discovery-tick' && req.method==='GET';
   if(!daily && req.method!==(['status','history','drafting-status'].includes(action)?'GET':'POST'))return json(res,405,{error:'Method not allowed.'});
   const db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY);
@@ -74,9 +76,9 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
       const due=check(await db.from('creative_os_discovery').select('owner_id,market').eq('enabled',true)
         .lte('retry_after',now().toISOString()).or('checked_at.is.null,checked_at.lt.'+cutoff.toISOString())
         .order('checked_at',{nullsFirst:true}).limit(4));
-      const runs=await Promise.allSettled(due.map(row=>discoveryRun(db,row.owner_id,row.market)));
+      const [signals,...runs]=await Promise.allSettled([publicFeed(db,true),...due.map(row=>discoveryRun(db,row.owner_id,row.market))]);
       const failed=runs.filter(run=>run.status==='rejected').length;
-      return json(res,failed?502:200,{completed:runs.length-failed,failed});
+      return json(res,failed?502:200,{completed:runs.length-failed,failed,feeds:signals.value?.available||0});
     }
     const job=check(await db.from('creative_os_discovery').select('owner_id,market').eq('enabled',true).lte('retry_after',now().toISOString())
       .or('checked_at.is.null,checked_at.lt.'+new Date(now().getTime()-86400000).toISOString()).order('checked_at',{nullsFirst:true}).limit(1));
@@ -131,12 +133,32 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
    }
    if(req.method==='POST'&&req.headers.origin!==config.origin)return json(res,403,{error:'Open this action from Creative OS.'});
    const owner=await requireOwner(req,res,db);if(!owner)return;
+   if(action==='domain-health'){
+    const domains=[...new Set(MAILBOXES.map(address=>address.split('@')[1]))];
+    return json(res,200,{domains:await Promise.all(domains.map(domain=>domainHealth(domain)))});
+   }
+   if(action==='reply-review'){
+    const row=check(await db.from('creative_os_outbox').select('mailbox,recipient,attempted_at,provider_id')
+      .eq('owner_id',owner).eq('id',req.body?.id).eq('status','sent').maybeSingle());
+    if(!row?.provider_id||!MAILBOXES.includes(row.mailbox))return json(res,404,{error:'Sent thread unavailable.'});
+    const connection=check(await db.from('creative_os_gmail_connections').select('*').eq('owner_id',owner).eq('email',row.mailbox).maybeSingle());
+    if(!connection?.scopes?.includes(READ_SCOPE))return json(res,403,{error:'Enable reply checks in Mailboxes.'});
+    const token=await getToken(connection,env);
+    const original=await gmail(token,'messages/'+encodeURIComponent(row.provider_id)+'?format=minimal&fields=threadId');
+    const thread=await gmail(token,'threads/'+encodeURIComponent(original.threadId)+'?format=full&fields=messages(id,internalDate,snippet,payload/headers)');
+    const reply=thread.messages?.filter(m=>{
+      const from=m.payload?.headers?.find(h=>h.name.toLowerCase()==='from')?.value||'';
+      return Number(m.internalDate)>Date.parse(row.attempted_at) && (from.match(/<([^<>]+)>$/)?.[1]||from).trim().toLowerCase()===row.recipient.toLowerCase();
+    }).at(-1);
+    return json(res,200,{category:reply?classifyReply(reply.snippet):'No matching reply in this thread',thread:original.threadId,mailbox:row.mailbox});
+   }
+   if(action==='signals')return json(res,200,await publicFeed(db,req.body?.refresh===true));
    if(action==='enrich'||action==='brief'){
     const workspace=check(await db.from('creative_os_workspaces').select('document').eq('owner_id',owner).maybeSingle());
     const lead=workspace?.document?.leads.find(item=>item.id===req.body?.leadId);
     if(!lead || lead.id.startsWith('sample-')) throw Error('lead_missing');
     if(action==='enrich')return json(res,200,{people:await findMarketing(lead,env)});
-    return json(res,200,{brief:await researchBrief(db,owner,env,workspace.document,lead,req.body.meeting===true)});
+    return json(res,200,{brief:await researchBrief(db,owner,env,workspace.document,lead,req.body.meeting===true,req.body?.mode)});
    }
    if(action==='discover') return json(res,200,await discoveryRun(db,owner,req.body?.market,req.body?.enabled));
    async function history(){

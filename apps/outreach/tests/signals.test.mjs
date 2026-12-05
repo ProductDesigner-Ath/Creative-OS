@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {assess,postUrl,forecast,rankedNotes} from '../lib/signals.mjs';
+import {scanPosts} from '../lib/public-posts.mjs';
+import {classifyReply,domainHealth} from '../lib/intelligence.mjs';
+
+test('score direct requests, filter solicitations and reject unsafe URLs',()=>{
+ const date=new Date().toISOString();
+ assert.equal(assess('Looking for a freelance web designer',date).score,100);
+ for(const text of ['For hire, looking for a logo designer','Motion design jobs hiring now','Looking for ways to create a landing page','I need time. A product designer spoke.'])assert.equal(assess(text,date).eligible,false);
+ assert.equal(postUrl('javascript:alert(1)'),'');
+ assert.equal(postUrl('https://example.org/post?utm_source=ad&id=1'),'https://example.org/post?id=1');
+});
+test('partial source outage deduplicates posts and excludes private material',async()=>{
+ const p={visibility:'public',created_at:new Date().toISOString(),content:'Looking for a brand designer',url:'https://example.org/status/1'};
+ const r=await scanPosts(async u=>({ok:u.includes('mastodon'),json:async()=>[p,{...p,visibility:'private',url:p.url+'2'}]}));
+ assert.equal(r.posts.length,1);
+ assert.deepEqual(r.failed,['Hacker News']);
+});
+test('negative and automatic replies take precedence',()=>{
+ assert.equal(classifyReply('Not interested'),'Declined');
+ assert.equal(classifyReply('Out of office, interested'),'Out of office');
+ assert.match(classifyReply('Please unsubscribe me'),/Opt-out/);
+ assert.equal(classifyReply('Send me your portfolio'),'Interested');
+});
+test('DNS reports absence separately from resolver failures',async()=>{
+ const result=await domainHealth('example.org',async n=>{if(n.startsWith('_'))throw Error();return [['v=spf1 ','-all']];});
+ assert.equal(result.spf,'Present');assert.equal(result.dmarc,'Check unavailable');
+});
+test('forecast counts one deal per company and portfolio matching ignores archives',()=>{
+ const lead={company:'Acme',status:'Proposal',valueUsd:'1000',industry:'Fintech'};
+ assert.equal(forecast([lead,lead]).weighted,600);
+ assert.equal(rankedNotes([{active:true,text:'Fintech onboarding'},{active:false,text:'Fintech'}],lead).length,1);
+});
