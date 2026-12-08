@@ -15,6 +15,7 @@
     "test:connections": "node --test tests/connections.test.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
     "@supabase/supabase-js": "^2.119.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

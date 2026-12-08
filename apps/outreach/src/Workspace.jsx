@@ -10,7 +10,11 @@ import {cloudConfig,readWorkspace,writeWorkspace} from './cloud.mjs';
 import './cloud.css';
 const config=cloudConfig(import.meta.env,location.hostname);
 const client=config.mode==='cloud'?createClient(config.url,config.key,{auth:{detectSessionInUrl:false}}):null;
-function Frame({children}){return <main className="auth-screen"><Card className="auth-panel"><span className="auth-brand">Creative OS</span>{children}</Card></main>}
+function Frame({children}){return <main className="auth-screen">
+  <div className="portal-art" aria-hidden="true"/>
+  <span className="auth-brand">Creative OS</span>
+  <div className="auth-form-column"><Card className="auth-panel">{children}</Card></div>
+ </main>}
 function exportPending(document){const url=URL.createObjectURL(new Blob([JSON.stringify(document,null,2)],{type:'application/json'}));const a=window.document.createElement('a');a.href=url;a.download='creative-os-unsaved-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export default function Workspace(){
  const [session,setSession]=useState(null),[checking,setChecking]=useState(true),[authError,setAuthError]=useState(''),[working,setWorking]=useState(false),[loaded,setLoaded]=useState(null),[loadError,setLoadError]=useState(''),[retryLoad,setRetryLoad]=useState(0),[saveState,setSaveState]=useState('idle'),[saveError,setSaveError]=useState('');
@@ -25,7 +29,7 @@ export default function Workspace(){
  if(config.mode==='local')return <App/>;
  if(config.mode==='error')return <Frame><h1>Finish deployment setup</h1><Feedback tone="error">{config.message}</Feedback></Frame>;
  if(checking)return <Frame><p role="status">Checking your session…</p></Frame>;
- if(!session)return <Frame><h1>Sign in to your workspace</h1><p>Use your Creative OS email and password. Gmail is connected separately.</p><form onSubmit={signIn}><Label htmlFor="login-email">Email</Label><Input id="login-email" name="email" type="email" autoComplete="username" required/><Label htmlFor="login-password">Password</Label><Input id="login-password" name="password" type="password" autoComplete="current-password" required/>{authError&&<Feedback tone="error">{authError}</Feedback>}<Button type="submit" disabled={working}>{working?'Signing in…':'Sign in'}</Button></form><p className="hint">Private prototype. Ask the workspace owner to create your account.</p></Frame>;
+ if(!session)return <Frame><h1>Sign in to your workspace</h1><p>Access your projects, leads and conversations.</p><form onSubmit={signIn}><Label htmlFor="login-email">Email</Label><Input id="login-email" name="email" type="email" autoComplete="username" required/><Label htmlFor="login-password">Password</Label><Input id="login-password" name="password" type="password" autoComplete="current-password" required/>{authError&&<Feedback tone="error">{authError}</Feedback>}<Button type="submit" disabled={working}>{working?'Signing in…':'Sign in'}</Button></form><p className="hint">Need access? Contact your workspace owner.</p></Frame>;
  if(!loaded)return <Frame><h1>Your workspace</h1>{loadError?<><Feedback tone="error">{loadError}</Feedback><Button onClick={()=>setRetryLoad(v=>v+1)}>Retry</Button></>:<p role="status">Loading your records…</p>}<Button variant="ghost" disabled={working} onClick={signOut}>Sign out</Button></Frame>;
  return <><div inert={saveState!=='idle'||working?true:undefined}><App key={userId} cloudData={loaded} onPersist={persist} gmailClient={client} accountEmail={session.user.email} onSignOut={signOut}/></div>{authError&&<div className="cloud-auth-error"><Feedback tone="error">{authError}</Feedback></div>}{saveState!=='idle'&&<div className="cloud-overlay"><Card className="auth-panel" role={saveState==='error'?'alert':'status'}><h2>{saveState==='saving'?'Saving changes…':'Changes have not been saved'}</h2>{saveState==='saving'?<p>Keep this tab open until saving finishes.</p>:<Feedback tone="error">{saveError}</Feedback>}{saveState==='error'&&<div className="cloud-actions"><Button onClick={()=>persist(pending.current).catch(()=>{})}>Retry save</Button><Button variant="outline" onClick={()=>exportPending(pending.current)}>Export unsaved backup</Button></div>}</Card></div>}</>;
 }
