@@ -16,10 +16,10 @@ export default function AIConnections({client}){
  const status=id=>providers.find(p=>p.provider===id);
  function edit(def){setSelected(def);setModel(status(def.id)?.model||'');setKey('');setError('');}
  const close=()=>{if(busy)return;setKey('');setSelected(null);};
- return <Card className="panel studio-panel ai-connections"><div className="section-head"><div><h2>AI connections</h2><p>Manage the providers Creative OS uses for chat, drafts and automation.</p></div><Button variant="outline" disabled={!client||busy} onClick={()=>run(async()=>setProviders((await api('status')).providers))}>Refresh</Button></div>{!client&&<Feedback tone="info">Sign in to the cloud workspace to save private API connections.</Feedback>}{error&&!selected&&<Feedback tone="error">{error}{error.includes('migration')&&<a href="https://github.com/ProductDesigner-Ath/Creative-OS/blob/0f5f5d7feb6d3408a45903a469c18f6eeba0380b/supabase/setup/ai_assistant.sql" target="_blank" rel="noreferrer">Open database setup SQL ↗</a>}</Feedback>}{notice&&<Feedback tone="success">{notice}</Feedback>}<section className="provider-block" aria-label="API providers">
+ return <Card className="panel studio-panel ai-connections"><div className="section-head"><div><h2>AI connections</h2><p>Chat, drafting and automation</p></div><Button variant="outline" disabled={!client||busy} onClick={()=>run(async()=>setProviders((await api('status')).providers))}>Refresh</Button></div>{!client&&<Feedback tone="info">Sign in to the cloud workspace to save private API connections.</Feedback>}{error&&!selected&&<Feedback tone="error">{error}{error.includes('migration')&&<a href="https://github.com/ProductDesigner-Ath/Creative-OS/blob/0f5f5d7feb6d3408a45903a469c18f6eeba0380b/supabase/setup/ai_assistant.sql" target="_blank" rel="noreferrer">Open database setup SQL ↗</a>}</Feedback>}{notice&&<Feedback tone="success">{notice}</Feedback>}<section className="provider-block" aria-label="API providers">
    <h3>API providers</h3>
-   <p>Providers bill API usage separately. Saved keys are encrypted and excluded from exports.</p>
-   {definitions.map(def=>{
+   <p>API usage is billed separately from your chat plan.</p>
+   {[...definitions].sort((a,b)=>Number(!!status(b.id)?.connected)-Number(!!status(a.id)?.connected)).map(def=>{
     const p=status(def.id);
     return <details key={def.id} className="provider-item">
      <summary>
@@ -44,7 +44,7 @@ export default function AIConnections({client}){
   </section>
   <section className="personal-chats">
    <div><h3>Personal subscriptions</h3>
-    <p>Open a separate chat in your browser. These shortcuts don’t connect your plan to Creative OS.</p>
+    <p>Open your personal chat in a new tab.</p>
    </div>
    <div className="provider-actions">
     <Button asChild variant="outline"><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT ↗</a></Button>
