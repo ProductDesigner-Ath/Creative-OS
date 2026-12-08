@@ -86,3 +86,21 @@ test('sending requires both explicit activation and a real configured sender add
  }
  assert.equal(authorized,0);
 });
+
+test('Gmail draft copy checks compose access and suppressions and never sends',async t=>{
+ const {COMPOSE_SCOPE}=await import('../lib/gmail-server.mjs');
+ const row={id:owner,mailbox,status:'reviewed',recipient:lead.email,subject:lead.subject,body:'Test\nStop outreach emails: https://creative.example/api/outreach/unsubscribe?token='+'a'.repeat(64),reviewed_at:new Date().toISOString()};
+ const records={creative_os_outbox:row,creative_os_gmail_connections:{scopes:[]}};
+ const db={auth:{getUser:async()=>({data:{user:{id:owner}}})},from:table=>({select(){return this},eq(){return this},maybeSingle:async()=>({data:records[table]})})};
+ const handler=createOutreachHandler({env,makeDb:()=>db,authorize:async()=> 'test'});
+ let calls=0;
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  calls++;assert.equal(url,'https://gmail.googleapis.com/gmail/v1/users/me/drafts');
+  assert.ok(JSON.parse(options.body).message.raw);return Response.json({id:'draft'});
+ });
+ async function save(){const res=response();await handler({query:{action:'draft'},method:'POST',headers:{origin:env.APP_URL,authorization:'Bearer jwt'},body:{id:owner}},res);return res.statusCode;}
+ assert.equal(await save(),409);
+ records.creative_os_gmail_connections.scopes=[COMPOSE_SCOPE];
+ records.creative_os_suppressions={email:lead.email};assert.equal(await save(),409);
+ records.creative_os_suppressions=null;assert.equal(await save(),200);assert.equal(calls,1);
+});

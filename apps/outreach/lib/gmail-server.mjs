@@ -4,6 +4,7 @@ import {OAuth2Client} from 'google-auth-library';
 
 export const MAILBOXES=['sagorika@satavuestudio.com','sagorika@withsatavue.com'];
 export const REPLY_SCOPE='https://www.googleapis.com/auth/gmail.readonly';
+export const COMPOSE_SCOPE='https://www.googleapis.com/auth/gmail.compose';
 export const SCOPES=['openid','email','https://www.googleapis.com/auth/gmail.send'];
 const COOKIE='__Secure-creative_os_gmail';
 export const hash=value=>createHash('sha256').update(value).digest('hex');
@@ -58,7 +59,7 @@ export function createHandler({env=process.env,makeDb=serverDb,makeOAuth=(id,sec
     const identity=ticket.getPayload(),email=identity?.email?.toLowerCase();
     if(!identity?.email_verified||email!==row.email||!MAILBOXES.includes(email))return done(res,config.origin,'wrong_account');
     const granted=(tokens.scope||'').split(' ');
-    if(!granted.includes(SCOPES[2])||(row.reply_access&&!granted.includes(REPLY_SCOPE)))return done(res,config.origin,'permission_required');
+    if(!granted.includes(SCOPES[2])||(row.reply_access&&(!granted.includes(REPLY_SCOPE)||!granted.includes(COMPOSE_SCOPE))))return done(res,config.origin,'permission_required');
     stage='token_storage';
     dbResult(await db.from('creative_os_gmail_connections').upsert({owner_id:row.owner_id,email,refresh_token:seal(tokens.refresh_token,config.key,row.owner_id,email),scopes:granted,connected_at:new Date().toISOString(),checked_at:null},{onConflict:'owner_id,email'}));
     return done(res,config.origin,'connected');
@@ -67,7 +68,7 @@ export function createHandler({env=process.env,makeDb=serverDb,makeOAuth=(id,sec
    const owner=await requireOwner(req,res,db,'Sign in again to connect Gmail.');if(!owner)return;
    if(action==='status'){
     const rows=dbResult(await db.from('creative_os_gmail_connections').select('email,connected_at,checked_at,scopes').eq('owner_id',owner));
-    return json(res,200,{connections:rows.map(({scopes,...row})=>({...row,replyAccess:scopes?.includes(REPLY_SCOPE)||false}))});
+    return json(res,200,{connections:rows.map(({scopes,...row})=>({...row,draftAccess:scopes?.includes(COMPOSE_SCOPE)||false,replyAccess:scopes?.includes(REPLY_SCOPE)||false}))});
    }
    const email=req.body?.email;
    if(!MAILBOXES.includes(email))return json(res,400,{error:'Choose one of the two outreach mailboxes.'});
@@ -76,7 +77,7 @@ export function createHandler({env=process.env,makeDb=serverDb,makeOAuth=(id,sec
     // Remove this owner's stale/pending states; at most one connection flow per browser.
     dbResult(await db.from('creative_os_gmail_oauth_states').delete().eq('owner_id',owner));
     dbResult(await db.from('creative_os_gmail_oauth_states').insert({state_hash:hash(state),owner_id:owner,email,verifier,...(req.body?.readReplies===true?{reply_access:true}:{}),expires_at:new Date(Date.now()+600000).toISOString()}));
-    const url=oauth.generateAuthUrl({access_type:'offline',prompt:'consent',scope:req.body?.readReplies===true?[...SCOPES,REPLY_SCOPE]:SCOPES,state,login_hint:email,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'});
+    const url=oauth.generateAuthUrl({access_type:'offline',prompt:'consent',scope:req.body?.readReplies===true?[...SCOPES,REPLY_SCOPE,COMPOSE_SCOPE]:SCOPES,state,login_hint:email,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'});
     cookie(res,hash(state));return json(res,200,{url});
    }
    if(action==='disconnect'){

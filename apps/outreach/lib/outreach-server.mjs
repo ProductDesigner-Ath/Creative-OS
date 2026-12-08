@@ -1,7 +1,7 @@
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {serverDb,json,requireOwner} from './http-server.mjs';
 import {OAuth2Client} from 'google-auth-library';
-import {MAILBOXES,settings,unseal} from './gmail-server.mjs';
+import {COMPOSE_SCOPE,MAILBOXES,settings,unseal} from './gmail-server.mjs';
 
 export const digest=value=>createHash('sha256').update(value).digest('hex');
 export function emailAddress(value){
@@ -52,7 +52,7 @@ export function createOutreachHandler({env=process.env,makeDb=serverDb,authorize
   res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');
   let config;try{config=settings(env);}catch{return json(res,503,{error:'Server setup is incomplete.'});}
   const action=req.query?.action;
-  if(!['status','review','send','suppress','unsubscribe'].includes(action))return json(res,404,{error:'Not found.'});
+  if(!['status','review','send','draft','suppress','unsubscribe'].includes(action))return json(res,404,{error:'Not found.'});
   const db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY);
   try{
    if(action==='unsubscribe'){
@@ -92,10 +92,23 @@ export function createOutreachHandler({env=process.env,makeDb=serverDb,authorize
     const saved=checked(await db.from('creative_os_outbox').insert(row).select().single());return json(res,200,{review:publicMessage(saved)});
    }
    if(typeof req.body?.id!=='string'||! /^[a-f0-9-]{36}$/.test(req.body.id))throw Error('review_missing');
-   const review=checked(await db.from('creative_os_outbox').select('mailbox').eq('owner_id',owner).eq('id',req.body.id).maybeSingle());if(!review)throw Error('review_missing');
-   const connection=checked(await db.from('creative_os_gmail_connections').select('owner_id,email,refresh_token').eq('owner_id',owner).eq('email',review.mailbox).maybeSingle());if(!connection)throw Error('mailbox_disconnected');
+   const review=checked(await db.from('creative_os_outbox').select(action==='draft'?'*':'mailbox').eq('owner_id',owner).eq('id',req.body.id).maybeSingle());if(!review)throw Error('review_missing');
+   const connection=checked(await db.from('creative_os_gmail_connections').select('owner_id,email,refresh_token,scopes').eq('owner_id',owner).eq('email',review.mailbox).maybeSingle());if(!connection)throw Error('mailbox_disconnected');
    // Refresh before the irreversible claim: a refresh failure cannot send mail.
    let token;try{token=await authorize(connection);}catch{throw Error('mailbox_disconnected');}
+   if(action==='draft'){
+    if(!connection.scopes?.includes(COMPOSE_SCOPE))return json(res,409,{error:'Connect Gmail draft access in Mailboxes first.'});
+    if(review.status!=='reviewed'||!(Date.parse(review.reviewed_at)>Date.now()-600000))throw Error('review_missing');
+    const blocked=checked(await db.from('creative_os_suppressions').select('email').eq('owner_id',owner).eq('email',review.recipient).maybeSingle());
+    if(blocked)throw Error('recipient_suppressed');
+    const raw=mimeMessage(review);
+    const result=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts',{
+     method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+     body:JSON.stringify({message:{raw}}),signal:AbortSignal.timeout(15000)
+    });
+    if(!result.ok||!(await result.json()).id)throw Error('draft_failed');
+    return json(res,200,{message:'Saved a copy in Gmail Drafts. Nothing was sent. Changes in Gmail do not sync back.'});
+   }
    const row=checked(await db.rpc('claim_creative_os_send',{p_owner:owner,p_id:req.body.id}));
    let providerId;
    try{providerId=await submit(token,mimeMessage(row));}catch{

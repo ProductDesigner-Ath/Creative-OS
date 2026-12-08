@@ -13,6 +13,13 @@ import {timingSafeEqual,createHash} from 'node:crypto';
 import {MAILBOXES,settings,unseal} from './gmail-server.mjs';
 import {mimeMessage,emailAddress} from './outreach-server.mjs';
 import {draftEvidence,generateDraft} from './draft-generator.mjs';
+export function allowedScheduledRecipient(env,message){
+ if(env.AUTOMATED_SENDING_ENABLED!=='internal')return env.AUTOMATED_SENDING_ENABLED==='true';
+ const email=message?.recipient?.trim().toLowerCase();
+ return !!email && MAILBOXES.includes(message.mailbox) && email!==message.mailbox &&
+  (MAILBOXES.includes(email)|| (env.INTERNAL_RECIPIENTS||'').toLowerCase().split(',').map(x=>x.trim()).includes(email));
+}
+function schedulerOn(env){return ['internal','true'].includes(env.AUTOMATED_SENDING_ENABLED);}
 export const READ_SCOPE='https://www.googleapis.com/auth/gmail.readonly';
 function check(result){if(result.error){const code=String(result.error.message||'');const known=['sequence_changed','company_hold','review_missing','review_expired','invalid_schedule','invalid_timezone','outside_window','recipient_suppressed','reply_permission_required','initial_contact_only','contact_already_queued','schedule_spacing','schedule_limit','already_attempted','not_due','schedule_missed','mailbox_paused','reply_check_required','daily_limit','spacing_limit','draft_changed','lead_not_approved','mailbox_disconnected'].find(k=>code.includes(k));throw Error(known||'queue_storage_unavailable');}return result.data;}
 const messages={review_missing:'Review a saved draft first.',review_expired:'Review this draft again before scheduling.',invalid_schedule:'Choose a time between two minutes and 30 days from now.',invalid_timezone:'Choose a valid IANA timezone.',outside_window:'Use Monday–Friday, 09:00–17:00 in the displayed timezone.',recipient_suppressed:'This recipient is on do-not-contact.',reply_permission_required:'Enable reply checks for this mailbox in Mailboxes first.',initial_contact_only:'This contact already has an attempted email. Follow-up automation is not enabled.',contact_already_queued:'This contact already has a queued or attempted initial email.',schedule_spacing:'Leave at least 30 minutes between this mailbox’s scheduled messages.',schedule_limit:'This day already has the mailbox’s allowed number of scheduled emails.',queue_storage_unavailable:'Queue storage is unavailable. Apply the scheduler migration and check server access.',mailbox_disconnected:'Reconnect the outreach mailbox.',draft_changed:'The saved draft changed. Review it again.',lead_not_approved:'Set the saved email stage to Approved to send before reviewing.',already_attempted:'This item has already been claimed. Check history before another action.',not_due:'This message is not due yet.',schedule_missed:'The scheduled window was missed. Review and schedule again.',mailbox_paused:'This mailbox is paused.',reply_check_required:'A fresh reply check is required.',daily_limit:'The rolling daily allowance is reached.',spacing_limit:'The mailbox is waiting for its next sending slot.'};
@@ -88,11 +95,12 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
    if(action==='tick'){
     if(!workerAuthorized(req.headers.authorization,env))return json(res,401,{error:'Unauthorized.'});
     check(await db.from('creative_os_worker_heartbeat').upsert({id:true,checked_at:now().toISOString()},{onConflict:'id'}));
-    if(env.AUTOMATED_SENDING_ENABLED!=='true'||env.REVIEWED_SENDING_ENABLED!=='true'||!env.OUTREACH_POSTAL_ADDRESS?.trim())return json(res,200,{state:'disabled'});
+    if(!schedulerOn(env)||env.REVIEWED_SENDING_ENABLED!=='true'||!env.OUTREACH_POSTAL_ADDRESS?.trim())return json(res,200,{state:'disabled'});
     check(await db.rpc('expire_creative_os_queue'));
     const q=check(await db.rpc('next_creative_os_scheduled'));
     if(!q)return json(res,200,{state:'idle'});
     const update=async(state,reason)=>check(await db.from('creative_os_send_queue').update({state,reason,updated_at:now().toISOString()}).eq('outbox_id',q.outbox_id).eq('owner_id',q.owner_id).eq('state','scheduled'));
+    if(!allowedScheduledRecipient(env,q.message)){await update('blocked','outside_internal_list');return json(res,200,{state:'blocked'});}
     if(Date.parse(q.scheduled_at)<now().getTime()-900000){await update('missed','schedule_missed');return json(res,200,{state:'missed'});}
     const connection=check(await db.from('creative_os_gmail_connections').select('*').eq('owner_id',q.owner_id).eq('email',q.message.mailbox).maybeSingle());
     if(!connection?.scopes?.includes(READ_SCOPE)){await update('blocked','reply_permission_required');return json(res,200,{state:'blocked'});}
@@ -121,7 +129,7 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
      if(['spacing_limit','daily_limit','mailbox_paused','already_attempted'].includes(e.message))return json(res,200,{state:'held',reason:e.message});
      await update(e.message==='schedule_missed'?'missed':'blocked',e.message);return json(res,200,{state:'blocked',reason:e.message});
     }
-    let providerId;try{providerId=await deliver(token,thread?{...claimed,...thread}:claimed);}catch{
+    let providerId;try{if(!allowedScheduledRecipient(env,claimed))throw Error('outside_internal_list');providerId=await deliver(token,thread?{...claimed,...thread}:claimed);}catch{
      // A possibly submitted send is never automatically replayed.
      await db.from('creative_os_outbox').update({status:'unknown',finished_at:now().toISOString()}).eq('id',claimed.id).eq('status','sending');
      await db.from('creative_os_send_queue').update({state:'unknown',reason:'Check Gmail Sent before any further action.',updated_at:now().toISOString()}).eq('outbox_id',claimed.id).eq('state','processing');
@@ -167,7 +175,7 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     return rows;
    }
    if(action==='enrol'){
-    if(req.body?.confirmed!==true || env.AUTOMATED_SENDING_ENABLED!=='true'||env.REVIEWED_SENDING_ENABLED!=='true'||env.FOLLOWUP_SENDING_ENABLED!=='true')throw Error('scheduler_not_configured');
+    if(req.body?.confirmed!==true || !schedulerOn(env)||env.REVIEWED_SENDING_ENABLED!=='true'||env.FOLLOWUP_SENDING_ENABLED!=='true')throw Error('scheduler_not_configured');
     const items=approvedItems(req.body.items,env);
     check(await db.rpc('enrol_creative_os_sequence',{p_owner:owner,p_id:req.body.id,p_zone:req.body.zone,p_items:items}));
     return json(res,200,{scheduled:true});
@@ -190,12 +198,12 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     const queue=check(await db.from('creative_os_send_queue').select('*,message:creative_os_outbox(id,lead_id,mailbox,recipient,subject,status)').eq('owner_id',owner).order('scheduled_at',{ascending:false}).limit(100));
     const mailboxes=check(await db.from('creative_os_mailbox_settings').select('mailbox,enabled,daily_limit,last_run_at,last_error').eq('owner_id',owner));
     const heartbeat=check(await db.from('creative_os_worker_heartbeat').select('checked_at').eq('id',true).maybeSingle());
-    return json(res,200,{queue,mailboxes,workerLastSeen:heartbeat?.checked_at||null,draftingConfigured:!!(env.OPENAI_API_KEY&&env.OUTREACH_DRAFT_MODEL),schedulerEnabled:env.AUTOMATED_SENDING_ENABLED==='true'&&env.REVIEWED_SENDING_ENABLED==='true'&&!!env.OUTREACH_POSTAL_ADDRESS?.trim()&&workerConfigured(env)});
+    return json(res,200,{queue,mailboxes,workerLastSeen:heartbeat?.checked_at||null,draftingConfigured:!!(env.OPENAI_API_KEY&&env.OUTREACH_DRAFT_MODEL),internalOnly:env.AUTOMATED_SENDING_ENABLED==='internal',schedulerEnabled:schedulerOn(env)&&env.REVIEWED_SENDING_ENABLED==='true'&&!!env.OUTREACH_POSTAL_ADDRESS?.trim()&&workerConfigured(env)});
    }
    if(action==='slot'){const at=check(await db.rpc('plan_creative_os_slot',{p_owner:owner,p_mailbox:req.body?.mailbox,p_zone:req.body?.timezone}));return json(res,200,{at});}
    if(action==='settings'){
     const {mailbox,enabled,dailyLimit}=req.body||{};if(!MAILBOXES.includes(mailbox)||typeof enabled!=='boolean'||!Number.isInteger(dailyLimit)||dailyLimit<1||dailyLimit>15)return json(res,400,{error:'Choose an outreach mailbox and a daily allowance from 1 to 15.'});
-    if(enabled){const heartbeat=check(await db.from('creative_os_worker_heartbeat').select('checked_at').eq('id',true).maybeSingle());if(!heartbeat?.checked_at||Date.parse(heartbeat.checked_at)<now().getTime()-300000)throw Error('worker_not_running');if(env.AUTOMATED_SENDING_ENABLED!=='true'||env.REVIEWED_SENDING_ENABLED!=='true'||!env.OUTREACH_POSTAL_ADDRESS?.trim()||!workerConfigured(env))throw Error('scheduler_not_configured');const c=check(await db.from('creative_os_gmail_connections').select('scopes').eq('owner_id',owner).eq('email',mailbox).maybeSingle());if(!c?.scopes?.includes(READ_SCOPE))throw Error('reply_permission_required');}
+    if(enabled){const heartbeat=check(await db.from('creative_os_worker_heartbeat').select('checked_at').eq('id',true).maybeSingle());if(!heartbeat?.checked_at||Date.parse(heartbeat.checked_at)<now().getTime()-300000)throw Error('worker_not_running');if(!schedulerOn(env)||env.REVIEWED_SENDING_ENABLED!=='true'||!env.OUTREACH_POSTAL_ADDRESS?.trim()||!workerConfigured(env))throw Error('scheduler_not_configured');const c=check(await db.from('creative_os_gmail_connections').select('scopes').eq('owner_id',owner).eq('email',mailbox).maybeSingle());if(!c?.scopes?.includes(READ_SCOPE))throw Error('reply_permission_required');}
     check(await db.from('creative_os_mailbox_settings').upsert({owner_id:owner,mailbox,enabled,daily_limit:dailyLimit},{onConflict:'owner_id,mailbox'}));return json(res,200,{saved:true});
    }
    if(action==='cancel'){check(await db.from('creative_os_send_queue').update({state:'cancelled',reason:'Cancelled by owner.',updated_at:now().toISOString()}).eq('owner_id',owner).eq('outbox_id',req.body?.id).eq('state','scheduled'));return json(res,200,{cancelled:true,message:'Pending item cancelled. An already claimed send may finish.'});}
@@ -228,6 +236,10 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
    }
    if(req.body?.confirmed!==true)return json(res,400,{error:'Review the exact email and confirm scheduling first.'});
    if(env.REVIEWED_SENDING_ENABLED!=='true')throw Error('sending_disabled');
+   if(env.AUTOMATED_SENDING_ENABLED==='internal'){
+    const message=check(await db.from('creative_os_outbox').select('recipient,mailbox').eq('owner_id',owner).eq('id',req.body.id).maybeSingle());
+    if(!allowedScheduledRecipient(env,message))return json(res,403,{error:'Scheduling is limited to approved internal addresses.'});
+   }
    check(await db.rpc('schedule_creative_os_send',{p_owner:owner,p_id:req.body.id,p_at:req.body.at,p_zone:req.body.timezone}));return json(res,200,{scheduled:true,message:'Approved snapshot scheduled. Dispatch also requires an enabled mailbox, an active worker and a fresh inbox check.'});
   }catch(e){const known=messages[e.message]||({hunter_setup:'Configure HUNTER_API_KEY on the server.',hunter_error:'Check Hunter API access and credits.',website_required:'Save a valid company website first.',discovery_storage:'Apply the discovery migration first.',discovery_failed:'Wikidata is unavailable. Try again later.',discovery_conflict:'Another search completed. Refresh the list.',company_hold:'Outreach paused for this company or contact.',history_limit:'Send history exceeds 999 entries. Sequence review paused to avoid incomplete history.',sequence_changed:'Refresh the sequence before drafting.',inbox_hold:'Gmail found a reply or delivery issue. Review the conversation.',not_configured:'Connect Claude in App bridges.',provider_failed:'Claude could not generate the draft. Check the connection and usage limits.', worker_not_running:'No recent scheduler check was observed. Start or repair the cloud scheduler first.',scheduler_not_configured:'The owner must configure the scheduler before enabling this mailbox.',lead_missing:'Choose a saved lead.',sending_disabled:'Reviewed sending is not enabled.'})[e.message];return json(res,409,{error:known||(action==='draft'&&/^(Add research|Choose a saved|Draft generation needs|Draft generation failed|The draft was|The drafting service)/.test(e.message)?e.message:'This action failed. No automatic resend was started.')});}
  };

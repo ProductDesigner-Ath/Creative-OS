@@ -117,3 +117,12 @@ test('generating a draft reads only the owned workspace and does not require que
  const handler=createQueueHandler({env,makeDb:()=>db,draft:async evidence=>{assert.equal(evidence.company,lead.company);return {subject:'Specific draft',body:'A proposed relevant message.',warnings:[]};}});
  const res=response();await handler({method:'POST',query:{action:'draft'},headers:{origin:env.APP_URL,authorization:'Bearer jwt'},body:{leadId:lead.id,owner_id:other}},res);assert.equal(res.statusCode,200);assert.equal(JSON.parse(res.body).draft.subject,'Specific draft');assert.equal(JSON.parse(res.body).baseSubject,lead.subject);
 });
+
+test('internal mode accepts exact internal addresses and rejects self, external and missing recipients',async()=>{
+ const {allowedScheduledRecipient}=await import('../lib/queue-server.mjs');
+ const config={AUTOMATED_SENDING_ENABLED:'internal',INTERNAL_RECIPIENTS:'team@example.org'};
+ const allowed=recipient=>allowedScheduledRecipient(config,{mailbox:'sagorika@satavuestudio.com',recipient});
+ assert.equal(allowed('team@example.org'),true);
+ assert.equal(allowed('sagorika@withsatavue.com'),true);
+ for(const email of ['sagorika@satavuestudio.com','team@example.org.evil','other@example.org',undefined])assert.equal(allowed(email),false);
+});
