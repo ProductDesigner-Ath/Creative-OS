@@ -32,7 +32,12 @@ export async function internalCheck({db,env,now,inspect,getToken,deliver,allowed
   const owned = table => db.from(table).select('*').eq('owner_id',owner_id);
   const settings = async()=>data(await owned('creative_os_mailbox_settings').eq('mailbox',mailbox).maybeSingle());
   const current = await settings();
-  if(!current?.enabled) return 'paused';
+  if(!current?.enabled) {
+    const reason = current?.last_error || '';
+    const category = ['Internal check stopped','Internal check held','Internal inbox check failed','Internal recipient excluded','Check Gmail Sent','Reconnect Gmail'].find(prefix=>reason.startsWith(prefix));
+    if(category) console.info('Internal check',index,category);
+    return 'paused';
+  }
   const fingerprint = digest(['internal-check',owner_id,mailbox,date].join('|'));
   if(data(await owned('creative_os_outbox').eq('fingerprint',fingerprint).maybeSingle())) return 'idle';
   const pause = async reason => {
