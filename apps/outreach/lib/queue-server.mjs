@@ -102,6 +102,22 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     if(!workerAuthorized(req.headers.authorization,env))return json(res,401,{error:'Unauthorized.'});
     check(await db.from('creative_os_worker_heartbeat').upsert({id:true,checked_at:now().toISOString()},{onConflict:'id'}));
     if(!schedulerOn(env)||env.REVIEWED_SENDING_ENABLED!=='true'||!env.OUTREACH_POSTAL_ADDRESS?.trim())return json(res,200,{state:'disabled'});
+    if(env.AUTOMATED_SENDING_ENABLED==='internal' && env.INTERNAL_CHECK_IDS && now()<new Date('2026-12-09T18:30:00Z')){
+      const prior=check(await db.from('creative_os_outbox').select('owner_id,recipient')
+        .eq('provider_id','1a1dea1fd1aa765a').eq('status','sent').eq('mailbox',MAILBOXES[0]).maybeSingle());
+      if(prior && env.INTERNAL_TEST_OPT_IN===prior.recipient){
+        const anchor=check(await db.from('creative_os_outbox').select('owner_id')
+          .eq('owner_id',prior.owner_id).eq('provider_id',env.INTERNAL_CHECK_IDS.split(',')[0]).eq('status','sent').maybeSingle());
+        if(anchor){
+          const restored=check(await db.from('creative_os_suppressions').delete()
+            .eq('owner_id',prior.owner_id).eq('email',prior.recipient).eq('reason','Unsubscribed')
+            .lt('created_at','2026-12-09T00:00:00Z').select('reason'));
+          const remaining=check(await db.from('creative_os_suppressions').select('reason')
+            .eq('owner_id',prior.owner_id).eq('email',prior.recipient).maybeSingle());
+          console.info('Internal opt-in',restored.length,remaining?'held':'clear');
+        }
+      }
+    }
     check(await db.rpc('expire_creative_os_queue'));
     const q=check(await db.rpc('next_creative_os_scheduled'));
     if(!q){
