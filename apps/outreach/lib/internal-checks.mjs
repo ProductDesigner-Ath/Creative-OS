@@ -35,7 +35,19 @@ export async function internalCheck({db,env,now,inspect,getToken,deliver,allowed
   if(!current?.enabled) {
     const reason = current?.last_error || '';
     const category = ['Internal check stopped','Internal check held','Internal inbox check failed','Internal recipient excluded','Check Gmail Sent','Reconnect Gmail'].find(prefix=>reason.startsWith(prefix));
-    if(category) console.info('Internal check',index,category);
+    if(category==='Internal inbox check failed' && date===start && now.getUTCMinutes()<32){
+      const connection=data(await owned('creative_os_gmail_connections').eq('email',mailbox).maybeSingle());
+      let stage='authorization';
+      try {
+        const token=await getToken(connection,env);
+        stage='read';
+        const result=await inspect(token,{...original,approved_at:original.attempted_at});
+        console.info('Internal read verification',index,result);
+      } catch(error) {
+        const code=['inbox_check_failed','bounce_needs_review','inbox_check_incomplete','invalid_recipient','invalid_grant'].includes(error.message)?error.message:'unavailable';
+        console.info('Internal read verification',index,stage,code);
+      }
+    }else if(category) console.info('Internal check',index,category);
     return 'paused';
   }
   const fingerprint = digest(['internal-check',owner_id,mailbox,date].join('|'));
