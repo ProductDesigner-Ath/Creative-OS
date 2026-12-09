@@ -103,26 +103,61 @@ export async function campaign(db,env,owner){
   return {owner,contacts,settings,history:history.filter(row=>known.has(row.lead_id))};
 }
 
+function previewId(owner){
+  const key=hash('internal-preview-december-2026:'+owner);
+  return [key.slice(0,8),key.slice(8,12),'4'+key.slice(13,16),'8'+key.slice(17,20),key.slice(20,32)].join('-');
+}
+
+export async function savedPreview(db,owner){
+  const row=read(await db.from('creative_os_assistant_messages').select('proposal,status')
+    .eq('owner_id',owner).eq('id',previewId(owner)).maybeSingle());
+  return row?.status==='complete' ? row.proposal : null;
+}
+
+export async function generatePreview(db,env,owner){
+  const id=previewId(owner);
+  const conversations=db.from('creative_os_assistant_conversations');
+  const existing=read(await conversations.select('id').eq('id',id).eq('owner_id',owner).maybeSingle());
+  if(existing)return;
+  const key=await resolveConnection(db,owner,'anthropic',env,{optional:true});
+  const claim=await db.from('creative_os_assistant_conversations').insert({
+    id,owner_id:owner,provider:'anthropic',model:key.model,scope_type:'studio',scope_id:'',
+    title:'Internal delivery check · December 2026'
+  });
+  if(claim.error?.code==='23505')return;
+  read(claim);
+  try{
+    const response=await respondClaude([{role:'user',content:'Generate a draft for a real internal mailbox delivery check. Put a single natural English question in draft.body asking which inbox folder this test email reached. Maximum 120 characters. Include the words folder and email. No names, links, greeting, sign off, placeholders or extra text in the body. Use draft.subject Internal delivery check.'}],
+      {ANTHROPIC_API_KEY:key.apiKey,ANTHROPIC_MODEL:key.model});
+    const question=response.draft?.body?.trim();
+    if(!question || !/^[a-zA-Z ,’‘“”"()-]{16,145}\?$/.test(question) ||
+        !/folder|inbox/i.test(question) || !/deliver|test|message|email/i.test(question))
+      throw Error('invalid_question');
+    const proposal={subject:'Satavue internal delivery check',body:['Hi,',question,'Thanks,\nSagorika'].join('\n\n')};
+    read(await db.from('creative_os_assistant_messages').insert({
+      id,conversation_id:id,owner_id:owner,role:'assistant',status:'complete',proposal,
+      content:proposal.subject+'\n\n'+proposal.body
+    }));
+    // Only the generic, validated question is included in this one-time verification.
+    console.info('Claude delivery question',question);
+  }catch(error){
+    const reason=['invalid_question','provider_failed','warmup_storage'].includes(error.message)?error.message:'unavailable';
+    console.info('Delivery draft failed',reason);
+    read(await db.from('creative_os_assistant_messages').insert({id,conversation_id:id,owner_id:owner,role:'assistant',status:'failed',content:'Draft generation failed. Check the Claude connection.'}));
+  }
+}
+
 export async function prepareTests(db,env,owner){
   const state=await campaign(db,env,owner);
   if(!state)return [];
   const pending=state.contacts.filter(c=>!c.initial && c.reason==='Awaiting setup');
   if(!pending.length)return [];
-  let message='Could you confirm which folder this delivery check reached? Please reply only if there is a problem.';
-  let source='Internal check';
-  try{
-    const key=await resolveConnection(db,owner,'anthropic',env,{optional:true});
-    const response=await respondClaude([{role:'user',content:'Draft an internal email delivery test. The draft body should be one short question asking which inbox folder this test reached. No salutation, signoff, links, names, promotional content or placeholders.'}],
-      {ANTHROPIC_API_KEY:key.apiKey,ANTHROPIC_MODEL:key.model});
-    const question=response.draft?.body?.trim();
-    if(question && /^[a-zA-Z ,’'()-]{16,145}\?$/.test(question) && /folder|inbox/i.test(question) && /deliver|test|message|email/i.test(question)){
-      message=question;
-      source='Internal check · Claude';
-    }
-  }catch{ /* Use the standard delivery question if the provider is unavailable. */ }
+  await generatePreview(db,env,owner);
+  const preview=await savedPreview(db,owner);
+  if(!preview)throw Error('draft_unavailable');
+  const source='Internal check · Claude';
+  const {subject,body}=preview;
   return pending.map(({email,id})=>{
-    const subject='Satavue internal delivery check';
-    const body=['Hi,',message,'Thanks,\nSagorika'].join('\n\n');
     const lead=normalizeLead({company:'Internal test · '+email,email,source,market:'Internal',emailStage:'Approved to send',subject,body},id);
     return {...lead,internalApproval:hash(JSON.stringify([email,subject,body]))};
   });

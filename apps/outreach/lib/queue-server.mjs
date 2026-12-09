@@ -1,4 +1,4 @@
-import {campaign,dashboard,prepareTests,recipients} from './warmup.mjs';
+import {campaign,dashboard,prepareTests,recipients,generatePreview,savedPreview} from './warmup.mjs';
 import {internalCheck} from './internal-checks.mjs';
 import {domainHealth,classifyReply} from './intelligence.mjs';
 import {publicFeed} from './public-posts.mjs';
@@ -103,11 +103,12 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     if(!workerAuthorized(req.headers.authorization,env))return json(res,401,{error:'Unauthorized.'});
     check(await db.from('creative_os_worker_heartbeat').upsert({id:true,checked_at:now().toISOString()},{onConflict:'id'}));
     if(!schedulerOn(env)||env.REVIEWED_SENDING_ENABLED!=='true'||!env.OUTREACH_POSTAL_ADDRESS?.trim())return json(res,200,{state:'disabled'});
-    if(now()>=new Date('2026-12-09T15:40:00Z') && now()<new Date('2026-12-09T16:00:00Z')){
+    if(env.INTERNAL_CHECK_IDS && now()>=new Date('2026-12-09T15:40:00Z') && now()<new Date('2026-12-09T18:30:00Z')){
       const testState=await campaign(db,env);
-      if(testState) console.info('Internal setup',testState.contacts.length,
-        testState.contacts.filter(c=>c.reason==='Awaiting setup').length,
-        testState.contacts.filter(c=>!c.reason).length,env.FOLLOWUP_SENDING_ENABLED==='true');
+      if(testState){
+        await generatePreview(db,env,testState.owner);
+        console.info('Warm-up contacts ready',testState.contacts.filter(c=>!c.reason).length);
+      }
     }
     check(await db.rpc('expire_creative_os_queue'));
     const q=check(await db.rpc('next_creative_os_scheduled'));
@@ -165,7 +166,7 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
    if(action==='warmup'){
     const state=await campaign(db,env,owner);
     if(!state)return json(res,409,{error:'Internal checks are unavailable for this workspace.'});
-    return json(res,200,{...dashboard(state,now()),followups:env.FOLLOWUP_SENDING_ENABLED==='true' && schedulerOn(env) && env.REVIEWED_SENDING_ENABLED==='true'});
+    return json(res,200,{...dashboard(state,now()),preview:await savedPreview(db,owner),followups:env.FOLLOWUP_SENDING_ENABLED==='true' && schedulerOn(env) && env.REVIEWED_SENDING_ENABLED==='true'});
    }
    if(action==='domain-health'){
     const domains=[...new Set(MAILBOXES.map(address=>address.split('@')[1]))];
