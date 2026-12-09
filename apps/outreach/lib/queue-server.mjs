@@ -1,3 +1,4 @@
+import {internalCheck} from './internal-checks.mjs';
 import {domainHealth,classifyReply} from './intelligence.mjs';
 import {publicFeed} from './public-posts.mjs';
 import {findMarketing,researchBrief} from './research.mjs';
@@ -98,7 +99,11 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     if(!schedulerOn(env)||env.REVIEWED_SENDING_ENABLED!=='true'||!env.OUTREACH_POSTAL_ADDRESS?.trim())return json(res,200,{state:'disabled'});
     check(await db.rpc('expire_creative_os_queue'));
     const q=check(await db.rpc('next_creative_os_scheduled'));
-    if(!q)return json(res,200,{state:'idle'});
+    if(!q){
+     const state=await internalCheck({db,env,now:now(),inspect,getToken,deliver,allowed:allowedScheduledRecipient});
+     if(state!=='idle')console.info('internal_delivery_check',state);
+     return json(res,200,{state});
+    }
     const update=async(state,reason)=>check(await db.from('creative_os_send_queue').update({state,reason,updated_at:now().toISOString()}).eq('outbox_id',q.outbox_id).eq('owner_id',q.owner_id).eq('state','scheduled'));
     if(!allowedScheduledRecipient(env,q.message)){await update('blocked','outside_internal_list');return json(res,200,{state:'blocked'});}
     if(Date.parse(q.scheduled_at)<now().getTime()-900000){await update('missed','schedule_missed');return json(res,200,{state:'missed'});}
@@ -198,7 +203,7 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     const queue=check(await db.from('creative_os_send_queue').select('*,message:creative_os_outbox(id,lead_id,mailbox,recipient,subject,status)').eq('owner_id',owner).order('scheduled_at',{ascending:false}).limit(100));
     const mailboxes=check(await db.from('creative_os_mailbox_settings').select('mailbox,enabled,daily_limit,last_run_at,last_error').eq('owner_id',owner));
     const heartbeat=check(await db.from('creative_os_worker_heartbeat').select('checked_at').eq('id',true).maybeSingle());
-    return json(res,200,{queue,mailboxes,workerLastSeen:heartbeat?.checked_at||null,draftingConfigured:!!(env.OPENAI_API_KEY&&env.OUTREACH_DRAFT_MODEL),internalOnly:env.AUTOMATED_SENDING_ENABLED==='internal',schedulerEnabled:schedulerOn(env)&&env.REVIEWED_SENDING_ENABLED==='true'&&!!env.OUTREACH_POSTAL_ADDRESS?.trim()&&workerConfigured(env)});
+    return json(res,200,{queue,mailboxes,workerLastSeen:heartbeat?.checked_at||null,draftingConfigured:!!(env.OPENAI_API_KEY&&env.OUTREACH_DRAFT_MODEL),internalChecks:!!env.INTERNAL_CHECK_IDS && env.AUTOMATED_SENDING_ENABLED==='internal' && now()<new Date('2026-12-28T10:00:00Z'),internalOnly:env.AUTOMATED_SENDING_ENABLED==='internal',schedulerEnabled:schedulerOn(env)&&env.REVIEWED_SENDING_ENABLED==='true'&&!!env.OUTREACH_POSTAL_ADDRESS?.trim()&&workerConfigured(env)});
    }
    if(action==='slot'){const at=check(await db.rpc('plan_creative_os_slot',{p_owner:owner,p_mailbox:req.body?.mailbox,p_zone:req.body?.timezone}));return json(res,200,{at});}
    if(action==='settings'){
