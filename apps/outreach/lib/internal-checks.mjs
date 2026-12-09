@@ -32,27 +32,13 @@ export async function internalCheck({db,env,now,inspect,getToken,deliver,allowed
   const owned = table => db.from(table).select('*').eq('owner_id',owner_id);
   const settings = async()=>data(await owned('creative_os_mailbox_settings').eq('mailbox',mailbox).maybeSingle());
   const current = await settings();
-  if(!current?.enabled) {
-    const reason = current?.last_error || '';
-    const category = ['Internal check stopped','Internal check held','Internal inbox check failed','Internal recipient excluded','Check Gmail Sent','Reconnect Gmail'].find(prefix=>reason.startsWith(prefix));
-    if(category==='Internal inbox check failed' && date===start && now.getUTCMinutes()<32){
-      const connection=data(await owned('creative_os_gmail_connections').eq('email',mailbox).maybeSingle());
-      let stage='authorization';
-      try {
-        const token=await getToken(connection,env);
-        stage='read';
-        const result=await inspect(token,{...original,approved_at:original.attempted_at});
-        console.info('Internal read verification',index,result);
-      } catch(error) {
-        const code=['inbox_check_failed','bounce_needs_review','inbox_check_incomplete','invalid_recipient','invalid_grant'].includes(error.message)?error.message:'unavailable';
-        const location = error.stack?.match(/(?:queue-server|internal-checks|outreach-server)\.mjs:\d+:\d+/)?.[0];
-        console.info('Internal read verification',index,stage,code,error.name,location,error.cause?.code);
-      }
-    }else if(category) console.info('Internal check',index,category);
-    return 'paused';
-  }
+  const readFailure = 'Internal inbox check failed. Review Gmail before resuming.';
+  const recovering = date===start && !current?.enabled && current?.last_error===readFailure;
+  if(!current?.enabled && !recovering) return 'paused';
   const fingerprint = digest(['internal-check',owner_id,mailbox,date].join('|'));
-  if(data(await owned('creative_os_outbox').eq('fingerprint',fingerprint).maybeSingle())) return 'idle';
+  const existing = data(await owned('creative_os_outbox').eq('fingerprint',fingerprint).maybeSingle());
+  if(existing && (!recovering || existing.status!=='reviewed' || existing.attempted_at)) return 'idle';
+  if(recovering && !existing) return 'paused';
   const pause = async reason => {
     data(await db.from('creative_os_mailbox_settings').update({enabled:false,last_error:reason})
       .eq('owner_id',owner_id).eq('mailbox',mailbox));
@@ -65,12 +51,12 @@ export async function internalCheck({db,env,now,inspect,getToken,deliver,allowed
   const recent = data(await owned('creative_os_outbox').eq('mailbox',mailbox)
     .gte('attempted_at',new Date(now.getTime()-1800000).toISOString()).limit(1));
   if(recent.length) return 'held';
-  const id = randomUUID();
+  const id = existing?.id || randomUUID();
   const secret = randomBytes(32).toString('hex');
-  const body = [source_body,'','Internal delivery check · '+date,'—','Satavue',
+  const body = existing?.body || [source_body,'','Internal delivery check · '+date,'—','Satavue',
     env.OUTREACH_POSTAL_ADDRESS.trim(),'Stop outreach emails: '+env.APP_URL+'/api/outreach/unsubscribe?token='+secret].join('\n');
   // The unique owner/fingerprint pair reserves the day before any Gmail call.
-  const reservation = await db.from('creative_os_outbox').insert({
+  const reservation = existing ? {data:null} : await db.from('creative_os_outbox').insert({
     id,owner_id,lead_id,mailbox,recipient,subject,source_body,body,fingerprint,unsubscribe_hash:digest(secret)
   });
   if(reservation.error?.code==='23505') return 'idle';
@@ -83,10 +69,16 @@ export async function internalCheck({db,env,now,inspect,getToken,deliver,allowed
   try {
     token = await getToken(connection,env);
     result = await inspect(token,{...original,approved_at:original.attempted_at});
-  } catch {return pause('Internal inbox check failed. Review Gmail before resuming.');}
+  } catch {return pause(recovering?'Gmail read failed again. Check the mailbox.':readFailure);}
   if(result!=='clear') {
     if(result==='hard_bounce') data(await db.rpc('suppress_creative_os_contact',{p_owner:owner_id,p_email:recipient,p_reason:'Bounced'}));
     return pause('Internal check stopped after a reply or delivery report. Review Gmail.');
+  }
+  if(recovering){
+    data(await db.from('creative_os_outbox').update({reviewed_at:now.toISOString()})
+      .eq('id',id).eq('owner_id',owner_id).eq('status','reviewed'));
+    data(await db.from('creative_os_mailbox_settings').update({enabled:true,last_error:null})
+      .eq('owner_id',owner_id).eq('mailbox',mailbox).eq('enabled',false).eq('last_error',readFailure));
   }
   if(!(await settings())?.enabled) return 'paused';
   // Existing transaction enforces suppression, company holds, approved text and rolling limits.

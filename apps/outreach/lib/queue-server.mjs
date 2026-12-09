@@ -44,9 +44,9 @@ export function bounceForRecipient(payload,recipient){
 export async function inspectRecipient(token,row){
  const recipient=emailAddress(row.recipient),since=Math.floor(Date.parse(row.approved_at)/1000);
  if(!Number.isFinite(since))throw Error('inbox_check_failed');
- const reply=await gmail(token,'messages?'+new URLSearchParams({q:`in:anywhere from:(${recipient}) after:${since}`,maxResults:'1',fields:'messages/id'}));
+ const reply=await gmail(token,'messages?'+new URLSearchParams({q:`in:anywhere from:(${recipient}) after:${since}`,maxResults:'1',fields:'messages/id,resultSizeEstimate'}));
  if(reply.messages?.length)return 'replied';
- const bounces=await gmail(token,'messages?'+new URLSearchParams({q:`in:anywhere (from:mailer-daemon OR from:postmaster) "${recipient}" newer_than:30d`,maxResults:'10',fields:'messages/id,nextPageToken'}));
+ const bounces=await gmail(token,'messages?'+new URLSearchParams({q:`in:anywhere (from:mailer-daemon OR from:postmaster) "${recipient}" newer_than:30d`,maxResults:'10',fields:'messages/id,nextPageToken,resultSizeEstimate'}));
  if(bounces.nextPageToken)throw Error('inbox_check_incomplete');
  for(const item of bounces.messages||[]){const message=await gmail(token,'messages/'+encodeURIComponent(item.id)+'?format=full');const result=bounceForRecipient(message.payload,recipient);if(result)return result;if(!deliveryReports(message.payload).length)throw Error('bounce_needs_review');}
  return 'clear';
