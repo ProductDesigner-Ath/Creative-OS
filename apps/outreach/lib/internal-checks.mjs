@@ -45,7 +45,8 @@ export async function internalCheck({db,env,now,inspect,getToken,deliver,allowed
         console.info('Internal read verification',index,result);
       } catch(error) {
         const code=['inbox_check_failed','bounce_needs_review','inbox_check_incomplete','invalid_recipient','invalid_grant'].includes(error.message)?error.message:'unavailable';
-        console.info('Internal read verification',index,stage,code);
+        const location = error.stack?.match(/(?:queue-server|internal-checks|outreach-server)\.mjs:\d+:\d+/)?.[0];
+        console.info('Internal read verification',index,stage,code,error.name,location,error.cause?.code);
       }
     }else if(category) console.info('Internal check',index,category);
     return 'paused';
