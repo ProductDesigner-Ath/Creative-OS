@@ -21,7 +21,9 @@ export async function internalCheck({db,env,now,inspect,getToken,deliver,allowed
     const elapsed=+now-Date.parse(item.at);
     return elapsed>=0 && elapsed<900000 && !state.history.some(row=>row.fingerprint===item.fingerprint);
   });
-  if(!slot || !allowed(env,slot))return 'idle';
+  if(!slot)return 'idle';
+  const permitted = row => allowed(env,row) || state.contacts.some(c=>c.added && !c.reason && c.email===row.recipient);
+  if(!permitted(slot))return 'idle';
   const {mailbox,recipient,lead_id,subject,source_body,fingerprint}=slot;
   const owner_id=state.owner;
   const owned = table => db.from(table).select('*').eq('owner_id',owner_id);
@@ -69,7 +71,7 @@ export async function internalCheck({db,env,now,inspect,getToken,deliver,allowed
   const claim = await db.rpc('claim_creative_os_send',{p_owner:owner_id,p_id:id});
   if(claim.error) return pause('Internal check held. Review the approved draft and sending limits.');
   const row = claim.data;
-  if(row?.id!==id || row.mailbox!==mailbox || row.recipient!==recipient || row.body!==body || !allowed(env,row))
+  if(row?.id!==id || row.mailbox!==mailbox || row.recipient!==recipient || row.body!==body || !permitted(row))
     return pause('Internal check held because the message changed.');
   const record = fields => db.from('creative_os_outbox').update(fields).eq('owner_id',owner_id).eq('id',id).eq('status','sending');
   try {

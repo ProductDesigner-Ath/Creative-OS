@@ -1,4 +1,5 @@
-import {campaign,dashboard,prepareTests,recipients,generatePreview,savedPreview} from './warmup.mjs';
+import {buildReview} from './warmup-review.mjs';
+import {campaign,dashboard,prepareTests,recipients,savedPreview} from './warmup.mjs';
 import {internalCheck} from './internal-checks.mjs';
 import {domainHealth,classifyReply} from './intelligence.mjs';
 import {publicFeed} from './public-posts.mjs';
@@ -65,7 +66,7 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     config={origin:url.origin};
    }else config=settings(env);
   } catch {return json(res,503,{error:'Server setup is incomplete.'});}
-  const action=req.query?.action;if(!['warmup','warmup-setup','status','history','drafting-status','draft','slot','schedule','settings','reply-review','domain-health','signals','brief','enrich','cancel','enrol','tick','reply-tick','discover','discovery-tick'].includes(action))return json(res,404,{error:'Not found.'});
+  const action=req.query?.action;if(!['warmup-review','warmup','warmup-setup','status','history','drafting-status','draft','slot','schedule','settings','reply-review','domain-health','signals','brief','enrich','cancel','enrol','tick','reply-tick','discover','discovery-tick'].includes(action))return json(res,404,{error:'Not found.'});
   const daily=action==='discovery-tick' && req.method==='GET';
   if(!daily && req.method!==(['status','history','drafting-status'].includes(action)?'GET':'POST'))return json(res,405,{error:'Method not allowed.'});
   const db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY);
@@ -103,13 +104,6 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     if(!workerAuthorized(req.headers.authorization,env))return json(res,401,{error:'Unauthorized.'});
     check(await db.from('creative_os_worker_heartbeat').upsert({id:true,checked_at:now().toISOString()},{onConflict:'id'}));
     if(!schedulerOn(env)||env.REVIEWED_SENDING_ENABLED!=='true'||!env.OUTREACH_POSTAL_ADDRESS?.trim())return json(res,200,{state:'disabled'});
-    if(env.INTERNAL_CHECK_IDS && now()>=new Date('2026-12-09T15:40:00Z') && now()<new Date('2026-12-09T18:30:00Z')){
-      const testState=await campaign(db,env);
-      if(testState){
-        await generatePreview(db,env,testState.owner);
-        console.info('Warm-up contacts ready',testState.contacts.filter(c=>!c.reason).length);
-      }
-    }
     check(await db.rpc('expire_creative_os_queue'));
     const q=check(await db.rpc('next_creative_os_scheduled'));
     if(!q){
@@ -163,10 +157,32 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     if(now()>=new Date('2026-12-28T11:30:00Z'))return json(res,200,{leads:[]});
     return json(res,200,{leads:await prepareTests(db,env,owner)});
    }
+   if(action==='warmup-review'){
+    const input=req.body;
+    if(input?.confirmed!==true || !['add','edit'].includes(input.mode))
+      return json(res,400,{error:'Confirm the internal recipient and message first.'});
+    const state=await campaign(db,env,owner);
+    if(!state || now()>=new Date('2026-12-28T11:30:00Z'))
+      return json(res,409,{error:'Internal checks are unavailable.'});
+    const slot=dashboard(state,now()).upcoming.find(row=>row.key===input.key);
+    if(input.mode==='edit' && (!slot || slot.mailbox!==input.mailbox || slot.at!==input.at ||
+       Date.parse(slot.at)<=+now()+120000 || slot.subject!==input.beforeSubject || slot.body!==input.beforeBody))
+      return json(res,409,{error:'This check is due or has changed. Refresh the schedule.'});
+    let lead;
+    try{
+      lead=buildReview(env,owner,input,input.mode==='edit'?{...slot,fingerprint:slot.key}:null);
+    }catch{return json(res,400,{error:'Check the recipient, subject and message.'});}
+    if(input.mode==='add' && (state.contacts.length>=30 || state.contacts.some(c=>c.email===lead.email)))
+      return json(res,409,{error:'This address is already listed or the 30-contact limit is reached.'});
+    const blocked=check(await db.from('creative_os_suppressions').select('email').eq('owner_id',owner).eq('email',lead.email).maybeSingle());
+    if(blocked)return json(res,409,{error:'This recipient is on the do-not-contact list.'});
+    if(input.mode==='add')lead.internalApproval=createHash('sha256').update(JSON.stringify([lead.email,lead.subject,lead.body])).digest('hex');
+    return json(res,200,{lead});
+   }
    if(action==='warmup'){
     const state=await campaign(db,env,owner);
     if(!state)return json(res,409,{error:'Internal checks are unavailable for this workspace.'});
-    return json(res,200,{...dashboard(state,now()),preview:await savedPreview(db,owner),followups:env.FOLLOWUP_SENDING_ENABLED==='true' && schedulerOn(env) && env.REVIEWED_SENDING_ENABLED==='true'});
+    return json(res,200,{...dashboard(state,now()),preview:await savedPreview(db,owner),address:env.OUTREACH_POSTAL_ADDRESS?.trim(),followups:env.FOLLOWUP_SENDING_ENABLED==='true' && schedulerOn(env) && env.REVIEWED_SENDING_ENABLED==='true'});
    }
    if(action==='domain-health'){
     const domains=[...new Set(MAILBOXES.map(address=>address.split('@')[1]))];

@@ -1,3 +1,4 @@
+import {hasEdit,isTestContact,redactFooter} from './warmup-review.mjs';
 import {createHash} from 'node:crypto';
 import {MAILBOXES} from './gmail-server.mjs';
 import {resolveConnection} from './ai-connections.mjs';
@@ -73,34 +74,39 @@ export async function campaign(db,env,owner){
   const originals=read(await query);
   if(originals.length!==2 || !ids.every((id,i)=>originals.some(r=>r.provider_id===id && r.mailbox===MAILBOXES[i] && r.owner_id===originals[0].owner_id))) return null;
   owner=originals[0].owner_id;
-  const addresses=[...recipients(env),...MAILBOXES];
+
   const owned=(table,fields)=>db.from('creative_os_'+table).select(fields).eq('owner_id',owner);
-  const [workspace,excluded,holds,settings,history]=await Promise.all([
-    owned('workspaces','document').single(),
+  const workspace=read(await owned('workspaces','document').single());
+  const leads=workspace.document.leads;
+  const added=leads.filter(l=>isTestContact(env,owner,l));
+  const edits=leads.filter(l=>hasEdit(env,owner,l));
+  const addresses=[...new Set([...recipients(env),...MAILBOXES,...added.map(l=>l.email)])];
+  const [excluded,holds,settings,history]=await Promise.all([
     owned('suppressions','email,reason').in('email',addresses),
     owned('reply_holds','lead_id').limit(1000),
     owned('mailbox_settings','mailbox,enabled,daily_limit,last_error'),
-    owned('outbox','id,lead_id,mailbox,recipient,subject,status,attempted_at,reviewed_at,fingerprint,original_id,inbox_checked_at')
+    owned('outbox','id,lead_id,mailbox,recipient,subject,body,status,attempted_at,reviewed_at,fingerprint,original_id,inbox_checked_at')
       .in('recipient',addresses).gte('reviewed_at','2026-12-07T18:30:00Z').order('reviewed_at',{ascending:false}).limit(1000)
   ]).then(results=>results.map(read));
   if(holds.length>=1000 || history.length>=1000) throw Error('history_limit');
   const contacts=addresses.map(email=>{
     const initial=originals.find(r=>r.recipient===email);
-    const id=initial?.lead_id || 'internal-'+hash(owner+email).slice(0,24);
+    const id=initial?.lead_id || added.find(l=>l.email===email)?.id || 'internal-'+hash(owner+email).slice(0,24);
     const lead=workspace.document.leads.find(l=>l.id===id);
+    const related=edits.filter(edit=>edit.email===email);
     const suppression=excluded.find(row=>row.email===email);
     let reason=suppression?.reason;
-    if(!reason && holds.some(h=>h.lead_id===id))reason='Replied';
+    if(!reason && holds.some(h=>h.lead_id===id || related.some(edit=>edit.id===h.lead_id)))reason='Replied';
     if(!reason && !lead)reason=workspace.document.internalTestsDecember2026?'Removed':'Awaiting setup';
     if(!reason && (lead.email!==email || lead.emailStage!=='Approved to send' || lead.sequencePaused ||
       ['Replied','Lost','Won','Call booked','Proposal','Skipped'].includes(lead.status) ||
       !lead.subject?.trim() || !lead.body?.trim() || /[\r\n]/.test(lead.subject) ||
       (initial && (lead.subject!==initial.subject || lead.body!==initial.source_body)) ||
       (!initial && lead.internalApproval!==hash(JSON.stringify([email,lead.subject,lead.body])))))reason='Review needed';
-    return {email,id,reason,initial:!!initial,sender:initial?.mailbox,subject:lead?.subject,body:lead?.body};
+    return {email,id,reason,added:!!lead?.testSignature,initial:!!initial,sender:initial?.mailbox,subject:lead?.subject,body:lead?.body};
   });
-  const known=new Set(contacts.map(c=>c.id));
-  return {owner,contacts,settings,history:history.filter(row=>known.has(row.lead_id))};
+  const known=new Set([...contacts,...edits].map(c=>c.id));
+  return {owner,contacts,settings,edits,history:history.filter(row=>known.has(row.lead_id))};
 }
 
 function previewId(owner){
@@ -138,8 +144,7 @@ export async function generatePreview(db,env,owner){
       id,conversation_id:id,owner_id:owner,role:'assistant',status:'complete',proposal,
       content:proposal.subject+'\n\n'+proposal.body
     }));
-    // Only the generic, validated question is included in this one-time verification.
-    console.info('Claude delivery question',question);
+
   }catch(error){
     const reason=['invalid_question','provider_failed','warmup_storage'].includes(error.message)?error.message:'unavailable';
     console.info('Delivery draft failed',reason);
@@ -166,7 +171,13 @@ export async function prepareTests(db,env,owner){
 export function planFor(state,date){
   const limits=new Map(state.settings.map(s=>[s.mailbox,s]));
   const used=new Map();
-  return schedule(date,state.contacts.filter(c=>!c.reason)).filter(slot=>{
+  return schedule(date,state.contacts.filter(c=>!c.reason)).map(slot=>{
+    const edit=state.edits?.find(item=>item.testSlot===slot.fingerprint && item.email===slot.recipient);
+    if(!edit)return slot;
+    if(edit.mailbox!==slot.mailbox || edit.sequencePaused || edit.emailStage!=='Approved to send')return null;
+    return {...slot,lead_id:edit.id,subject:edit.subject,source_body:edit.body,edited:true};
+  }).filter(slot=>{
+    if(!slot)return false;
     const setting=limits.get(slot.mailbox);
     const count=used.get(slot.mailbox)||0;
     if(!setting?.enabled || count>=setting.daily_limit)return false;
@@ -184,12 +195,12 @@ export function dashboard(state,now){
     for(const row of planFor(state,date)){
       if(Date.parse(row.at)+900000<=+now || reserved.has(row.fingerprint))continue;
       const {at,mailbox,recipient,subject}=row;
-      upcoming.push({at,mailbox,recipient,subject});
+      upcoming.push({at,mailbox,recipient,subject,body:row.source_body,key:row.fingerprint,edited:!!row.edited});
     }
   }
   const history=state.history.map(row=>{
-    const contact=state.contacts.find(c=>c.id===row.lead_id);
-    return {mailbox:row.mailbox,recipient:row.recipient,subject:row.subject,
+    const contact=state.contacts.find(c=>c.email===row.recipient);
+    return {key:row.fingerprint,body:redactFooter(row.body),mailbox:row.mailbox,recipient:row.recipient,subject:row.subject,
       at:row.attempted_at||row.reviewed_at,status:row.status,hold:contact?.reason,
       checked:row.inbox_checked_at};
   });

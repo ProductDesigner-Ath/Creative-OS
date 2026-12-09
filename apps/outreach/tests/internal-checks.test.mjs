@@ -83,3 +83,31 @@ test('pause, suppression, reply, failed delivery and recipient restrictions stop
     assert.equal(state.sent,0);
   }
 });
+
+import {buildReview,isTestContact,hasEdit,redactFooter} from '../lib/warmup-review.mjs';
+test('review binds a recipient to its owner and edits to one scheduled email',()=>{
+  const env={GMAIL_TOKEN_ENCRYPTION_KEY:'test-only'};
+  const input={email:'new@example.com',subject:'Folder check',body:'Which folder?',comment:'private'};
+  const contact=buildReview(env,'owner',input);
+  assert.ok(isTestContact(env,'owner',contact));
+  assert.ok(!isTestContact(env,'other',contact));
+  assert.ok(!isTestContact(env,'owner',{...contact,email:'changed@example.com'}));
+  const state={contacts:pool,settings:MAILBOXES.map(mailbox=>({mailbox,enabled:true,daily_limit:15})),history:[]};
+  const [slot,other]=planFor(state,'2026-12-10');
+  const edit=buildReview(env,'owner',input,slot);
+  assert.ok(hasEdit(env,'owner',edit));
+  assert.ok(!hasEdit(env,'owner',{...edit,body:'different'}));
+  assert.equal(edit.email,slot.recipient);
+  assert.ok(!JSON.stringify(edit).includes('private'));
+  state.edits=[edit];
+  const updated=planFor(state,'2026-12-10');
+  assert.equal(updated[0].source_body,input.body);
+  assert.deepEqual(updated[1],other);
+  assert.ok(planFor(state,'2026-12-11').every(r=>!r.edited));
+  state.contacts=pool.map(c=>c.email===slot.recipient?{...c,reason:'Unsubscribed'}:c);
+  assert.ok(planFor(state,'2026-12-10').every(r=>r.recipient!==slot.recipient));
+});
+test('history masks private unsubscribe tokens',()=>{
+  const secret='a'.repeat(64);
+  assert.ok(!redactFooter('/api/outreach/unsubscribe?token='+secret).includes(secret));
+});

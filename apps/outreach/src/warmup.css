@@ -12,3 +12,24 @@
 .warmup small {display:block;margin-top:4px}
 .warmup select {max-width:100%;border-radius:8px;padding:7px;background:var(--canvas);color:var(--ink)}
 .email-mode-tabs [role=tablist] {display:flex;flex-wrap:wrap;height:auto;max-width:100%}
+.warm-actions,.warm-icons{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.warm-icons{float:right;color:#a78bfa}
+.warmup tbody tr{cursor:pointer}
+.warmup tbody tr:is(:hover,:focus-within){background:#9164ff14}
+.warmup td button{cursor:pointer;color:inherit;font:inherit}
+.warm-review[data-slot=sheet-content]{width:min(100vw,520px);max-width:100vw;gap:0;background:var(--background);overflow-wrap:anywhere}
+.warm-review [data-slot=sheet-header],.warm-review .warm-actions{padding:22px 26px;border-bottom:1px solid var(--border)}
+.warm-review form{display:flex;flex-direction:column;min-height:0;flex:1}
+.warm-fields{display:grid;align-content:start;gap:20px;overflow:auto;padding:24px;flex:1;font-size:14px}
+.warm-review .warm-actions{justify-content:flex-end;border-top:1px solid var(--border)}
+.warm-fields :is(label,section){display:grid;gap:8px;font-weight:500}
+.warm-fields :is(input:not([type=checkbox]),textarea){background:var(--muted);color:inherit;padding:11px 13px;width:100%;border:1px solid var(--border);border-radius:10px;font:inherit;font-weight:400;resize:vertical}
+.warm-fields :is(input,textarea):focus-visible{outline:2px solid #9263ff}
+.warm-fields .warm-confirm{display:flex;align-items:start;font-weight:400}
+.warm-confirm input{margin-top:4px;accent-color:#834aff}
+.warm-fields dl{display:grid;grid-template-columns:60px 1fr;gap:8px}
+.warm-fields :is(dt,small){color:var(--muted-foreground);font-weight:400}
+.warm-fields :is(article,details){padding:15px;border:1px solid var(--border);border-radius:14px}
+.warm-fields summary{cursor:pointer;font-weight:550}
+.warm-fields details[open] summary{margin-bottom:12px}
+.warm-fields p{white-space:pre-wrap;line-height:1.6;margin:8px 0;font-weight:400}
