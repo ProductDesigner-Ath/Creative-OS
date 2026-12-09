@@ -29,7 +29,7 @@ export default function Mailboxes({client}){
   {message&&<Feedback tone={messageTone}>{message}</Feedback>}
   {error&&!replyConsent&&!disconnect&&<Feedback tone="error" action={<Button variant="outline" disabled={loading||!!busy} onClick={load}>Retry</Button>}>{error}{setup&&' The deployment owner must finish the server environment and database setup.'}</Feedback>}
   {!client&&<Feedback tone="info">Sign in to the hosted Creative OS workspace to connect Gmail. Local preview does not connect accounts.</Feedback>}
-  <Card className="panel settings-panel"><h2>Domain authentication</h2><small>Checks published SPF and DMARC records. DKIM and inbox placement require separate verification.</small><Check client={client} action="domain-health"/></Card>
+  <Card className="panel settings-panel"><h2>Domain authentication</h2><small>Checks SPF, Google DKIM and DMARC records. Use Show original in a received message to verify authentication results.</small><Check client={client} action="domain-health"/></Card>
   <div className="mailbox-grid">{MAILBOXES.map(email=>{const row=rows.find(r=>r.email===email);return <Card className="panel mailbox-card" key={email}>
    <span className="mail-icon"><Mail/></span><h2>{email.split('@')[1]}</h2><p>{email}</p>
    <div className="mail-detail"><span>Google authorization</span><Badge variant="secondary" className={row?'badge green':'badge neutral'}>{loading?'Checking…':row?'Connected':'Not connected'}</Badge></div>

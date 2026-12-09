@@ -1,41 +1,45 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkSlot,dailyMinutes,internalCheck} from '../lib/internal-checks.mjs';
+import {internalCheck} from '../lib/internal-checks.mjs';
+import {schedule,dailyMinutes,planFor,dashboard,recipients} from '../lib/warmup.mjs';
 import {MAILBOXES,REPLY_SCOPE} from '../lib/gmail-server.mjs';
 
-test('bounded daily IST windows alternate senders, including weekends',()=>{
-  for(const date of ['2026-12-08T09:00','2026-12-09T08:59','2026-12-28T10:00','2026-12-29T09:00'])
-    assert.equal(checkSlot(new Date(date+'Z')),null);
-  assert.equal(checkSlot(new Date('2026-12-09T09:00Z')).mailbox,MAILBOXES[0]);
-  assert.equal(checkSlot(new Date('2026-12-09T09:01Z')).mailbox,MAILBOXES[1]);
-});
+const pool=['one@gmail.com','two@gmail.com','three@gmail.com','four@gmail.com','five@gmail.com',...MAILBOXES]
+  .map((email,i)=>({id:String(i),email,initial:i<2,sender:MAILBOXES[i]}));
 
-test('each remaining day has two stable, separated IST windows and no late catch-up',()=>{
-  const seen = [new Set(),new Set()];
+test('bounded schedule rotates recipients, protects opt-outs and preserves spacing',()=>{
+  assert.deepEqual(schedule('2026-12-09',pool),[]);
+  assert.deepEqual(schedule('2026-12-29',pool),[]);
+  const first=schedule('2026-12-10',pool);
+  assert.deepEqual(first.map(i=>i.minute),[619,929]);
+  assert.ok(first.every(i=>['three@gmail.com','four@gmail.com','five@gmail.com'].includes(i.recipient)));
+  const seen=new Set();
   for(let day=10;day<=28;day++){
-    const date = '2026-12-'+day;
-    const times = dailyMinutes(date);
-    assert.deepEqual(times,dailyMinutes(date));
-    assert.ok(Math.min(...times)>=540 && Math.min(...times)<780);
-    assert.ok(Math.max(...times)>=780 && Math.max(...times)<=1005);
-    const at = minute => checkSlot(new Date(Date.parse(date+'T00:00:00+05:30')+minute*60000));
-    times.forEach((minute,index)=>{
-      seen[index].add(minute);
-      assert.equal(at(minute-1),null);
-      assert.equal(at(minute).mailbox,MAILBOXES[index]);
-      assert.equal(at(minute+14).mailbox,MAILBOXES[index]);
-      assert.equal(at(minute+15),null);
-    });
+    const date='2026-12-'+day;
+    const items=schedule(date,pool);
+    assert.deepEqual(schedule(date,pool),items);
+    assert.equal(new Set(items.map(item=>item.recipient)).size,items.length);
+    for(const slot of items){
+      seen.add(slot.recipient);
+      assert.notEqual(slot.recipient,slot.mailbox);
+      assert.ok(slot.minute>=540 && slot.minute<=1005);
+      assert.ok(items.every(other=>other===slot||other.mailbox!==slot.mailbox||Math.abs(other.minute-slot.minute)>=45));
+    }
   }
-  for(const times of seen){
-    assert.ok(Math.min(...times)<780 && Math.max(...times)>=780);
-  }
+  assert.equal(seen.size,7);
+  const state={contacts:pool.map(c=>({...c,reason:c.id==='2'?'Unsubscribed':null})),history:[],
+    settings:MAILBOXES.map((mailbox,i)=>({mailbox,enabled:i===0,daily_limit:2}))};
+  const plan=planFor(state,'2026-12-20');
+  assert.ok(plan.length<=2 && plan.every(i=>i.mailbox===MAILBOXES[0] && i.recipient!=='three@gmail.com'));
+  const view=dashboard(state,new Date('2026-12-20T02:00Z'));
+  assert.deepEqual(view.upcoming.slice(0,plan.length).map(i=>i.at),plan.map(i=>i.at));
+  assert.deepEqual(recipients({INTERNAL_RECIPIENTS:'a@gmail.com,a@gmail.com',INTERNAL_TEST_OPT_IN:'b@gmail.com'}),['a@gmail.com','b@gmail.com']);
 });
 
 function scenario(){
   const original={owner_id:'test',lead_id:'first',mailbox:MAILBOXES[0],recipient:'team@example.org',
     subject:'Check',source_body:'Check delivery',attempted_at:'2026-12-08T08:00Z'};
-  const settings={enabled:true,daily_limit:1};
+  const settings={mailbox:MAILBOXES[0],enabled:true,daily_limit:15};
   const state={original,settings,sent:0};
   const db={
     from(table){
@@ -48,18 +52,20 @@ function scenario(){
           if(table.endsWith('connections'))return {data:{scopes:[REPLY_SCOPE]}};
           return {data:fields.provider_id?original:state.row};
         },
-        insert(row){state.row=row;return {data:null}},
+        insert(row){state.row=row;return {data:null}},upsert(){return {data:null}},
         update(values){Object.assign(table.endsWith('settings')?settings:state.row,values);return this}
       };
     },
     rpc(){return {data:state.row}}
   };
   const options={db,env:{INTERNAL_CHECK_IDS:'a,b',AUTOMATED_SENDING_ENABLED:'internal',OUTREACH_POSTAL_ADDRESS:'Office',APP_URL:'https://example.org'},
-    now:new Date('2026-12-09T09:00Z'),allowed:()=>true,getToken:async()=> 'mock',
+    loadCampaign:async()=>({owner:'test',contacts:[{...original,email:original.recipient,id:'first',sender:MAILBOXES[0],body:'Check delivery'}],
+      settings:[settings],history:state.row?[state.row]:[]}),
+    now:new Date('2026-12-10T04:49Z'),allowed:()=>true,getToken:async()=> 'mock',
     inspect:async()=> 'clear',deliver:async()=>{state.sent++;return 'ok'}};
   return {state,options};
 }
-test('daily reservation prevents duplicate submissions and sets the initial ceiling',async()=>{
+test('daily reservation prevents duplicate submissions and respects the configured ceiling',async()=>{
   const {state,options}=scenario();
   assert.equal(await internalCheck(options),'sent');
   assert.equal(await internalCheck(options),'idle');

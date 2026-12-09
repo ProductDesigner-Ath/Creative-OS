@@ -1,0 +1,14 @@
+.warmup {display:grid;gap:20px;min-width:0;overflow-wrap:anywhere}
+.warmup .panel {padding:20px;display:grid;gap:14px;min-width:0;margin:0;align-content:start}
+.warmup-senders {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:20px;min-width:0}
+.warmup header,.warmup-person {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.warmup header {background:transparent;height:auto;padding:0;border:0;position:static}
+.warmup h3 {font-size:14px;font-weight:550}
+.warmup p,.warmup small,.warmup th,.warmup-person span:last-child {font-size:13px;color:var(--quiet)}
+.warmup strong {font-size:27px;color:var(--ink)}
+.warmup-scroll {overflow:auto;max-height:460px}
+.warmup table {width:100%;text-align:left;min-width:730px}
+.warmup td,.warmup th,.warmup-person {padding:12px 4px;border-bottom:1px solid var(--divider)}
+.warmup small {display:block;margin-top:4px}
+.warmup select {max-width:100%;border-radius:8px;padding:7px;background:var(--canvas);color:var(--ink)}
+.email-mode-tabs [role=tablist] {display:flex;flex-wrap:wrap;height:auto;max-width:100%}

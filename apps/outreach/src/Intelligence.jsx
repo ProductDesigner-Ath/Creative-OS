@@ -15,7 +15,7 @@ export function Check({client,action,id}){
  return <div className="pipe-form">
   <Button disabled={!client||busy} variant="outline" onClick={run}>{busy?'Checking…':id?'Classify latest reply':'Check sender DNS'}</Button>
   {value?.error&&<Feedback tone="error">{value.error}</Feedback>}
-  {value?.domains?.map(d=><small key={d.domain}>{d.domain} · SPF {d.spf} · DMARC {d.dmarc}</small>)}
+  {value?.domains?.map(d=><small key={d.domain}>{d.domain} · SPF {d.spf} · Google DKIM {d.dkim} · DMARC {d.dmarc}</small>)}
   {value?.category&&<small>{value.category} · <a target="_blank" rel="noreferrer" href={'https://mail.google.com/mail/?authuser='+encodeURIComponent(value.mailbox)+'#all/'+encodeURIComponent(value.thread)}>Review in Gmail ↗</a></small>}
  </div>;
 }

@@ -1,3 +1,4 @@
+import {campaign,dashboard,prepareTests,recipients} from './warmup.mjs';
 import {internalCheck} from './internal-checks.mjs';
 import {domainHealth,classifyReply} from './intelligence.mjs';
 import {publicFeed} from './public-posts.mjs';
@@ -18,7 +19,7 @@ export function allowedScheduledRecipient(env,message){
  if(env.AUTOMATED_SENDING_ENABLED!=='internal')return env.AUTOMATED_SENDING_ENABLED==='true';
  const email=message?.recipient?.trim().toLowerCase();
  return !!email && MAILBOXES.includes(message.mailbox) && email!==message.mailbox &&
-  (MAILBOXES.includes(email)|| (env.INTERNAL_RECIPIENTS||'').toLowerCase().split(',').map(x=>x.trim()).includes(email));
+  (MAILBOXES.includes(email)|| (env.INTERNAL_RECIPIENTS||'').toLowerCase().split(',').map(x=>x.trim()).includes(email) || recipients(env).includes(email));
 }
 function schedulerOn(env){return ['internal','true'].includes(env.AUTOMATED_SENDING_ENABLED);}
 export const READ_SCOPE='https://www.googleapis.com/auth/gmail.readonly';
@@ -64,7 +65,7 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     config={origin:url.origin};
    }else config=settings(env);
   } catch {return json(res,503,{error:'Server setup is incomplete.'});}
-  const action=req.query?.action;if(!['status','history','drafting-status','draft','slot','schedule','settings','reply-review','domain-health','signals','brief','enrich','cancel','enrol','tick','reply-tick','discover','discovery-tick'].includes(action))return json(res,404,{error:'Not found.'});
+  const action=req.query?.action;if(!['warmup','warmup-setup','status','history','drafting-status','draft','slot','schedule','settings','reply-review','domain-health','signals','brief','enrich','cancel','enrol','tick','reply-tick','discover','discovery-tick'].includes(action))return json(res,404,{error:'Not found.'});
   const daily=action==='discovery-tick' && req.method==='GET';
   if(!daily && req.method!==(['status','history','drafting-status'].includes(action)?'GET':'POST'))return json(res,405,{error:'Method not allowed.'});
   const db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY);
@@ -102,21 +103,11 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     if(!workerAuthorized(req.headers.authorization,env))return json(res,401,{error:'Unauthorized.'});
     check(await db.from('creative_os_worker_heartbeat').upsert({id:true,checked_at:now().toISOString()},{onConflict:'id'}));
     if(!schedulerOn(env)||env.REVIEWED_SENDING_ENABLED!=='true'||!env.OUTREACH_POSTAL_ADDRESS?.trim())return json(res,200,{state:'disabled'});
-    if(env.AUTOMATED_SENDING_ENABLED==='internal' && env.INTERNAL_CHECK_IDS && now()<new Date('2026-12-09T18:30:00Z')){
-      const prior=check(await db.from('creative_os_outbox').select('owner_id,recipient')
-        .eq('provider_id','1a1dea1fd1aa765a').eq('status','sent').eq('mailbox',MAILBOXES[0]).maybeSingle());
-      if(prior && env.INTERNAL_TEST_OPT_IN===prior.recipient){
-        const anchor=check(await db.from('creative_os_outbox').select('owner_id')
-          .eq('owner_id',prior.owner_id).eq('provider_id',env.INTERNAL_CHECK_IDS.split(',')[0]).eq('status','sent').maybeSingle());
-        if(anchor){
-          const restored=check(await db.from('creative_os_suppressions').delete()
-            .eq('owner_id',prior.owner_id).eq('email',prior.recipient).eq('reason','Unsubscribed')
-            .lt('created_at','2026-12-09T00:00:00Z').select('reason'));
-          const remaining=check(await db.from('creative_os_suppressions').select('reason')
-            .eq('owner_id',prior.owner_id).eq('email',prior.recipient).maybeSingle());
-          console.info('Internal opt-in',restored.length,remaining?'held':'clear');
-        }
-      }
+    if(now()>=new Date('2026-12-09T15:40:00Z') && now()<new Date('2026-12-09T16:00:00Z')){
+      const testState=await campaign(db,env);
+      if(testState) console.info('Internal setup',testState.contacts.length,
+        testState.contacts.filter(c=>c.reason==='Awaiting setup').length,
+        testState.contacts.filter(c=>!c.reason).length,env.FOLLOWUP_SENDING_ENABLED==='true');
     }
     check(await db.rpc('expire_creative_os_queue'));
     const q=check(await db.rpc('next_creative_os_scheduled'));
@@ -167,6 +158,15 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
    }
    if(req.method==='POST'&&req.headers.origin!==config.origin)return json(res,403,{error:'Open this action from Creative OS.'});
    const owner=await requireOwner(req,res,db);if(!owner)return;
+   if(action==='warmup-setup'){
+    if(now()>=new Date('2026-12-28T11:30:00Z'))return json(res,200,{leads:[]});
+    return json(res,200,{leads:await prepareTests(db,env,owner)});
+   }
+   if(action==='warmup'){
+    const state=await campaign(db,env,owner);
+    if(!state)return json(res,409,{error:'Internal checks are unavailable for this workspace.'});
+    return json(res,200,{...dashboard(state,now()),followups:env.FOLLOWUP_SENDING_ENABLED==='true' && schedulerOn(env) && env.REVIEWED_SENDING_ENABLED==='true'});
+   }
    if(action==='domain-health'){
     const domains=[...new Set(MAILBOXES.map(address=>address.split('@')[1]))];
     return json(res,200,{domains:await Promise.all(domains.map(domain=>domainHealth(domain)))});
@@ -202,6 +202,10 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
    }
    if(action==='enrol'){
     if(req.body?.confirmed!==true || !schedulerOn(env)||env.REVIEWED_SENDING_ENABLED!=='true'||env.FOLLOWUP_SENDING_ENABLED!=='true')throw Error('scheduler_not_configured');
+    if(env.AUTOMATED_SENDING_ENABLED==='internal'){
+     const initial=check(await db.from('creative_os_outbox').select('mailbox,recipient').eq('id',req.body.id).eq('owner_id',owner).maybeSingle());
+     if(!allowedScheduledRecipient(env,initial))return json(res,403,{error:'Follow-ups are limited to approved internal recipients.'});
+    }
     const items=approvedItems(req.body.items,env);
     check(await db.rpc('enrol_creative_os_sequence',{p_owner:owner,p_id:req.body.id,p_zone:req.body.zone,p_items:items}));
     return json(res,200,{scheduled:true});
@@ -209,7 +213,7 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
    if(action==='history'){
     const replies=check(await db.from('creative_os_reply_holds').select('lead_id').eq('owner_id',owner));
     const plans=check(await db.from('creative_os_outbox').select('original_id,sequence_day,creative_os_send_queue(state,scheduled_at)').eq('owner_id',owner).not('original_id','is',null));
-    return json(res,200,{plans,footer:env.OUTREACH_POSTAL_ADDRESS?.trim(),enabled:env.FOLLOWUP_SENDING_ENABLED==='true'&&env.AUTOMATED_SENDING_ENABLED==='true'&&env.REVIEWED_SENDING_ENABLED==='true',history:await history(),replies:replies.map(r=>r.lead_id)});
+    return json(res,200,{plans,footer:env.OUTREACH_POSTAL_ADDRESS?.trim(),enabled:env.FOLLOWUP_SENDING_ENABLED==='true'&&schedulerOn(env)&&env.REVIEWED_SENDING_ENABLED==='true',history:await history(),replies:replies.map(r=>r.lead_id)});
    }
    if(action==='drafting-status'){
     const providers=[];
@@ -230,7 +234,7 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
    if(action==='settings'){
     const {mailbox,enabled,dailyLimit}=req.body||{};if(!MAILBOXES.includes(mailbox)||typeof enabled!=='boolean'||!Number.isInteger(dailyLimit)||dailyLimit<1||dailyLimit>15)return json(res,400,{error:'Choose an outreach mailbox and a daily allowance from 1 to 15.'});
     if(enabled){const heartbeat=check(await db.from('creative_os_worker_heartbeat').select('checked_at').eq('id',true).maybeSingle());if(!heartbeat?.checked_at||Date.parse(heartbeat.checked_at)<now().getTime()-300000)throw Error('worker_not_running');if(!schedulerOn(env)||env.REVIEWED_SENDING_ENABLED!=='true'||!env.OUTREACH_POSTAL_ADDRESS?.trim()||!workerConfigured(env))throw Error('scheduler_not_configured');const c=check(await db.from('creative_os_gmail_connections').select('scopes').eq('owner_id',owner).eq('email',mailbox).maybeSingle());if(!c?.scopes?.includes(READ_SCOPE))throw Error('reply_permission_required');}
-    check(await db.from('creative_os_mailbox_settings').upsert({owner_id:owner,mailbox,enabled,daily_limit:dailyLimit},{onConflict:'owner_id,mailbox'}));return json(res,200,{saved:true});
+    check(await db.from('creative_os_mailbox_settings').upsert({owner_id:owner,mailbox,enabled,daily_limit:dailyLimit,...(enabled?{last_error:null}:{})},{onConflict:'owner_id,mailbox'}));return json(res,200,{saved:true});
    }
    if(action==='cancel'){check(await db.from('creative_os_send_queue').update({state:'cancelled',reason:'Cancelled by owner.',updated_at:now().toISOString()}).eq('owner_id',owner).eq('outbox_id',req.body?.id).eq('state','scheduled'));return json(res,200,{cancelled:true,message:'Pending item cancelled. An already claimed send may finish.'});}
    if(action==='draft'){

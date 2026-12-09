@@ -17,6 +17,6 @@ export async function domainHealth(domain,lookup=resolveTxt){
    return n===1?'Present':n?'Multiple records':'Missing';
   }catch(e){return ['ENOTFOUND','ENODATA'].includes(e.code)?'Missing':'Check unavailable';}
  }
- const [spf,dmarc]=await Promise.all([records(domain,/^v=spf1(?:\s|$)/i),records('_dmarc.'+domain,/^v=DMARC1\s*;/i)]);
- return {domain,spf,dmarc};
+ const [dkim,spf,dmarc]=await Promise.all([records('google._domainkey.'+domain,/^v=DKIM1\s*;.*\bp=\s*[A-Za-z0-9+/]{32}/i),records(domain,/^v=spf1(?:\s|$)/i),records('_dmarc.'+domain,/^v=DMARC1\s*;/i)]);
+ return {domain,spf,dkim,dmarc};
 }
