@@ -5,12 +5,28 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 const start = '2026-12-09';
 const end = '2026-12-28';
 
+// Derive stable daily offsets so every worker invocation sees the same plan.
+export function dailyMinutes(date) {
+  const seed = createHash('sha256').update('delivery-window|' + date).digest();
+  const morning = 9 * 60 + seed.readUInt32BE(0) % 210;
+  const afternoon = 13 * 60 + seed.readUInt32BE(4) % 226;
+  return seed[8] % 2 ? [morning, afternoon] : [afternoon, morning];
+}
+
 export function checkSlot(now) {
   const ist = new Date(now.getTime() + 330 * 60000);
   const date = ist.toISOString().slice(0,10);
   const minute = ist.getUTCHours()*60 + ist.getUTCMinutes();
-  if(date < start || date > end || minute < 870 || minute >= 930) return null;
-  const index = minute % 2;
+  if(date < start || date > end) return null;
+  // Keep the completed launch day on its original schedule.
+  if(date === start) {
+    if(minute < 870 || minute >= 930) return null;
+    const index = minute % 2;
+    return {date,index,mailbox:MAILBOXES[index]};
+  }
+  // Allow up to 14 minutes for a busy worker, then skip the missed slot.
+  const index = dailyMinutes(date).findIndex(time => minute >= time && minute < time + 15);
+  if(index < 0) return null;
   return {date,index,mailbox:MAILBOXES[index]};
 }
 

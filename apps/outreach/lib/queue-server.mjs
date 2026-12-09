@@ -208,7 +208,7 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     const queue=check(await db.from('creative_os_send_queue').select('*,message:creative_os_outbox(id,lead_id,mailbox,recipient,subject,status)').eq('owner_id',owner).order('scheduled_at',{ascending:false}).limit(100));
     const mailboxes=check(await db.from('creative_os_mailbox_settings').select('mailbox,enabled,daily_limit,last_run_at,last_error').eq('owner_id',owner));
     const heartbeat=check(await db.from('creative_os_worker_heartbeat').select('checked_at').eq('id',true).maybeSingle());
-    return json(res,200,{queue,mailboxes,workerLastSeen:heartbeat?.checked_at||null,draftingConfigured:!!(env.OPENAI_API_KEY&&env.OUTREACH_DRAFT_MODEL),internalChecks:!!env.INTERNAL_CHECK_IDS && env.AUTOMATED_SENDING_ENABLED==='internal' && now()<new Date('2026-12-28T10:00:00Z'),internalOnly:env.AUTOMATED_SENDING_ENABLED==='internal',schedulerEnabled:schedulerOn(env)&&env.REVIEWED_SENDING_ENABLED==='true'&&!!env.OUTREACH_POSTAL_ADDRESS?.trim()&&workerConfigured(env)});
+    return json(res,200,{queue,mailboxes,workerLastSeen:heartbeat?.checked_at||null,draftingConfigured:!!(env.OPENAI_API_KEY&&env.OUTREACH_DRAFT_MODEL),internalChecks:!!env.INTERNAL_CHECK_IDS && env.AUTOMATED_SENDING_ENABLED==='internal' && now()<new Date('2026-12-28T11:30:00Z'),internalOnly:env.AUTOMATED_SENDING_ENABLED==='internal',schedulerEnabled:schedulerOn(env)&&env.REVIEWED_SENDING_ENABLED==='true'&&!!env.OUTREACH_POSTAL_ADDRESS?.trim()&&workerConfigured(env)});
    }
    if(action==='slot'){const at=check(await db.rpc('plan_creative_os_slot',{p_owner:owner,p_mailbox:req.body?.mailbox,p_zone:req.body?.timezone}));return json(res,200,{at});}
    if(action==='settings'){
