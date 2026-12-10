@@ -766,3 +766,7 @@ Separated five views to reduce clutter. Run node services/discovery/tenders.mjs 
 ## 2026-12-10 — Retired company directory
 
 Removed Wikidata client, company lookup, overview schedules, server access and allowed origin. Legacy market settings are ignored. Daily public posts remain independent. Verified four Discover views and five briefs in local preview, no provider references in build, 83 tests passed. No deployment, existing records deleted or AE changes. Production needs branch rollout.
+
+## 2026-12-10 — Cloud discovery activated
+
+Deployed tracked outreach files from 1b84ce9 directly to Creative OS production without merging main. Vercel confirmed two registered daily schedules at 02:30 and 14:30 UTC. Hobby timing is approximate. Manual morning cron returned HTTP 200 and unauthenticated access returned 401. Combined local live check reached 50 boards, 16 social searches and 10 tender notices. 84 tests passed. Overview and Discover read the server feed. Latest 180 run summaries retained. Unverified notices remain separate from reviewed leads. No outreach or AE changes. Signed-in production rendering and natural scheduled runs still need observation. See DISCOVERY.md for standing scope.
