@@ -36,9 +36,9 @@ test('forecast counts one deal per company and portfolio matching ignores archiv
 import {currentBriefs,researchRecord} from '../lib/briefs.mjs'
 test('proposal deadlines expire and recipients stay outside campaign fields',()=>{
  const active=currentBriefs(Date.parse('2026-12-10'))
- assert.equal(active.length,2)
- assert.equal(currentBriefs(Date.parse('2027-01-04T15:00Z')).length,0)
- assert.equal(currentBriefs(Date.parse('2026-12-20')).length,1)
+ assert.equal(active.length,5)
+ assert.equal(currentBriefs(Date.parse('2027-01-04T15:00Z')).length,1)
+ assert.equal(currentBriefs(Date.parse('2026-12-20')).length,3)
  for(const b of active) assert.equal(researchRecord(b).email,undefined)
 })
 test('distinguishes partnership requests from launches and DIY',()=>{
@@ -49,7 +49,7 @@ test('distinguishes partnership requests from launches and DIY',()=>{
 import {briefs,countdown} from '../lib/briefs.mjs'
 test('proposal timeline uses IST dates and exact cutoff when known',()=>{
  const now=Date.parse('2026-12-10T10:00:00+05:30')
- assert.deepEqual(briefs.map(b=>countdown(b,now).label),['8 days left','25 days left'])
+ assert.deepEqual(briefs.slice(0,2).map(b=>countdown(b,now).label),['8 days left','25 days left'])
  assert.equal(countdown(briefs[0],Date.parse('2026-12-17T18:30Z')).label,'Due today')
  assert.equal(countdown(briefs[1],Date.parse('2027-01-04T14:59Z')).label,'1 min left')
  assert.equal(countdown(briefs[1],Date.parse('2027-01-04T15:00Z')).label,'Closed')

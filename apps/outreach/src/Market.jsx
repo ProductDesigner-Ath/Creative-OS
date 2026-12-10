@@ -7,7 +7,7 @@ import {Input} from '@/components/ui/input'
 import {companyKey} from '../lib/pipeline.mjs'
 import snapshot from './market.json'
 
-export default function Market({known,add}){
+export default function Market({known,add,buyers}){
   const [query,setQuery]=useState('')
   const [limit,setLimit]=useState(6)
   const [pending,setPending]=useState(false)
@@ -24,11 +24,11 @@ export default function Market({known,add}){
   }
 
   return <Card className="panel">
-    <Timeline known={known} pending={pending} save={save}/>
+    {buyers ? <Timeline known={known} pending={pending} save={save}/> : <>
     <h2>Design hiring signals</h2>
     <p>{snapshot.boards} boards checked {new Date(snapshot.checkedAt).toLocaleString()} · {rows.length} matching listings. Confirm eligibility and agency interest before outreach.</p>
     <Input aria-label="Search hiring signals" placeholder="Company, role, location or restriction" value={query} onChange={e=>{setQuery(e.target.value);setLimit(6)}}/>
-    {error && <p role="alert">{error}</p>}
+
     {rows.slice(0,limit).map(row=>{
       const saved=known.has(companyKey(row))
       return <div key={row.source} className="pipe-controls">
@@ -39,5 +39,7 @@ export default function Market({known,add}){
       </div>
     })}
     {rows.length>limit && <Button variant="outline" onClick={()=>setLimit(limit+10)}>Show more</Button>}
+    </>}
+    {error && <p role="alert">{error}</p>}
   </Card>
 }

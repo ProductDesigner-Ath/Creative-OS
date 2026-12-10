@@ -11,7 +11,9 @@ import {markets,discover} from '../lib/discovery.mjs';
 import {queueRequest} from './queue-request.mjs';
 import Feedback from './Feedback.jsx';
 
+import Research from './DiscoveryLog.jsx'
 export default function Discover({client,data,commit,initialMarket='EU'}){
+  const [section,select]=useState('Buyers')
   const [market,setMarket]=useState(initialMarket);
   const [search,setSearch]=useState('');
   const [jobs,setJobs]=useState([]);
@@ -55,7 +57,13 @@ export default function Discover({client,data,commit,initialMarket='EU'}){
     const merged=mergeLeads(data.leads,leads);
     if(merged.added)await commit({...data,leads:merged.leads},'Added '+item.company+' for research');
   }
-  return <><Market known={known} add={add}/><PublicRequests client={client} data={data} commit={commit}/><Card className="panel">
+  return <><nav className="discovery-nav" aria-label="Discovery views">
+    {['Buyers','Research log','Hiring signals','Public requests','Company search'].map(name=><Button key={name} variant={section===name?'secondary':'ghost'} aria-pressed={section===name} onClick={()=>select(name)}>{name}</Button>)}
+  </nav>
+  {section==='Research log' && <Research/>}
+  <div hidden={!['Buyers','Hiring signals'].includes(section)}><Market known={known} add={add} buyers={section==='Buyers'}/></div>
+  <div hidden={section!=='Public requests'}><PublicRequests client={client} data={data} commit={commit}/></div>
+  {section==='Company search' && <Card className="panel">
     <div className="pipe-controls">
       <NativeSelect aria-label="Target market" disabled={busy} value={market} onChange={e=>{setMarket(e.target.value);setPage(0);}}>
         {Object.keys(markets).map(id=><NativeSelectOption key={id}>{id}</NativeSelectOption>)}
@@ -79,7 +87,7 @@ export default function Discover({client,data,commit,initialMarket='EU'}){
     </div>)}
     {rows.length>10 && <div className="pipe-controls"><Button disabled={!index} onClick={()=>setPage(index-1)}>Previous</Button>
       <span>{index+1} of {Math.ceil(rows.length/10)}</span><Button disabled={(index+1)*10>=rows.length} onClick={()=>setPage(index+1)}>Next</Button></div>}
-  </Card></>;
+  </Card>}</>;
 }
 
 export function DiscoverySummary({client,leads,review}){

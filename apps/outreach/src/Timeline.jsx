@@ -29,12 +29,12 @@ export default function Timeline({known,pending,save}){
       return <article key={b.listing} data-level={timer.level}>
         <div className="proposal-date"><time dateTime={b.due}>{b.deadline.split(' · ')[0]}</time>
           <strong>{timer.label}</strong>
-          <small>{b.exact?new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit'}).format(Date.parse(b.expires))+' IST · 10 am Eastern':'Time unspecified'}</small>
+          <small>{b.exact?new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(Date.parse(b.expires))+' IST':'Time unspecified'}</small>
         </div>
         <div className="proposal-details">
           <h3>{b.company} · {b.opportunity}</h3>
           <small>RFP contact · {b.contact}</small>
-          <p>{b.notes}</p>
+          <details open={rows[0]===b}><summary>Submission details and next steps</summary><p>{b.notes}</p><small>Budget and agency eligibility require confirmation · {b.deadline}</small></details>
           <div className="pipe-controls">
             {!closed && <Button disabled={pending||saved} onClick={()=>save(b)}>{saved?'In Lead Desk':'Add to Lead Desk'}</Button>}
             <a href={b.listing} target="_blank" rel="noreferrer">Read original proposal request ↗</a>

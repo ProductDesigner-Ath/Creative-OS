@@ -758,3 +758,7 @@ Call scanPosts in apps/outreach/lib/public-posts.mjs to reproduce the 16 public 
 ## 2026-12-10 — Proposal timeline
 
 Discover previously listed static dates without urgency. Added India calendar countdowns, open and closed views, exact cutoff handling and due date handoff. CDCPDA time is unknown, with Pacific day end used for archiving only. Open /?view=discover and save both requests. Verified 8 and 25 days, 119 hiring listings and both saved states after browser reload in local preview. 82 tests passed and build succeeded with chunk size warning. No production deployment, AE changes or outreach. Source refresh for these curated briefs remains manual.
+
+## 2026-12-10 — Discovery views and procurement research
+
+Separated five views to reduce clutter. Run node services/discovery/tenders.mjs then rebuild outreach to refresh the CriticalWP snapshot. Ten notices retrieved, three additional briefs checked on issuer sites. Directory-only matches require human review. The research log is a dated snapshot, not a permanent automatic history. Verified navigation and five local saved leads in browser. Corrected a component filename collision before commit to preserve existing booking and pipeline research. Build passed with size warning, 84 tests passed. Branch preview only, no production, outreach or AE changes. Next add historical storage and additional buyer sources.
