@@ -12,7 +12,7 @@ export default function Market({feed,known,add,buyers}){
   const [limit,setLimit]=useState(6)
   const [pending,setPending]=useState(false)
   const [error,setError]=useState('')
-  const rows=(feed?.jobs?.length?feed.jobs:snapshot.rows).filter(row=>[row.company,row.title,row.location,row.priority].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const rows=(feed?.history?.length?feed.jobs:snapshot.rows).filter(row=>[row.company,row.title,row.location,row.priority].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   async function save(row){
     setPending(true)
     setError('')
@@ -26,7 +26,7 @@ export default function Market({feed,known,add,buyers}){
   return <Card className="panel">
     {buyers ? <Timeline known={known} pending={pending} save={save}/> : <>
     <h2>Design hiring signals</h2>
-    <p>{snapshot.boards} boards checked {new Date(feed?.history?.[0]?.at||snapshot.checkedAt).toLocaleString()} · {rows.length} matching listings. Confirm eligibility and agency interest before outreach.</p>
+    <p>{feed?.history?.[0]?.boards??snapshot.boards} boards checked {new Date(feed?.history?.[0]?.at||snapshot.checkedAt).toLocaleString()} · {rows.length} matching listings. Confirm eligibility and agency interest before outreach.</p>
     <Input aria-label="Search hiring signals" placeholder="Company, role, location or restriction" value={query} onChange={e=>{setQuery(e.target.value);setLimit(6)}}/>
 
     {rows.slice(0,limit).map(row=>{

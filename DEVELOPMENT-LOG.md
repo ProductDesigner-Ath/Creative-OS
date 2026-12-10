@@ -770,3 +770,7 @@ Removed Wikidata client, company lookup, overview schedules, server access and a
 ## 2026-12-10 — Cloud discovery activated
 
 Deployed tracked outreach files from 1b84ce9 directly to Creative OS production without merging main. Vercel confirmed two registered daily schedules at 02:30 and 14:30 UTC. Hobby timing is approximate. Manual morning cron returned HTTP 200 and unauthenticated access returned 401. Combined local live check reached 50 boards, 16 social searches and 10 tender notices. 84 tests passed. Overview and Discover read the server feed. Latest 180 run summaries retained. Unverified notices remain separate from reviewed leads. No outreach or AE changes. Signed-in production rendering and natural scheduled runs still need observation. See DISCOVERY.md for standing scope.
+
+## 2026-12-10 — Reconcile production dashboard
+
+Signed-in audit found five briefs missing from production Lead Desk. Added all five and verified persistence on reload. Overview and expanded hiring list agreed at 118 links. Research log used a static 119-item snapshot. Switched to retained cloud data and handled empty scans. Build and 84 tests passed. Production rollout via tracked outreach archive. Only manually triggered history observed so far. No outreach or AE changes.

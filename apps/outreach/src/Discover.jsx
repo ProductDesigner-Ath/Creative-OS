@@ -20,7 +20,7 @@ export default function Discover({client,data,commit}){
   return <><nav className="discovery-nav" aria-label="Discovery views">
     {['Buyers','Research log','Hiring signals','Public requests'].map(name=><Button key={name} variant={section===name?'secondary':'ghost'} aria-pressed={section===name} onClick={()=>select(name)}>{name}</Button>)}
   </nav>
-  {section==='Research log' && <Research/>}
+  {section==='Research log' && <Research feed={feed}/>}
   {['Buyers','Research log'].includes(section)&&<CloudResearch feed={feed} add={r=>add({company:r.company,people:[],listing:r.url,source:'Tender directory',opportunity:r.title,due:r.due,nextAction:'Verify original RFP before bidding'})}/>}
   <div hidden={!['Buyers','Hiring signals'].includes(section)}><Market feed={feed} known={known} add={add} buyers={section==='Buyers'}/></div>
   <div hidden={section!=='Public requests'}><PublicRequests client={client} data={data} commit={commit}/></div>
