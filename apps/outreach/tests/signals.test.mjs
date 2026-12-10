@@ -46,3 +46,12 @@ test('distinguishes partnership requests from launches and DIY',()=>{
  assert.equal(assess('We are seeking a white-label design partner for overflow',date).eligible,true)
  for(const s of ['Show HN: Demo tool. We need a motion designer','I need to build a website from scratch'])assert.equal(assess(s,date).eligible,false)
 })
+import {briefs,countdown} from '../lib/briefs.mjs'
+test('proposal timeline uses IST dates and exact cutoff when known',()=>{
+ const now=Date.parse('2026-12-10T10:00:00+05:30')
+ assert.deepEqual(briefs.map(b=>countdown(b,now).label),['8 days left','25 days left'])
+ assert.equal(countdown(briefs[0],Date.parse('2026-12-17T18:30Z')).label,'Due today')
+ assert.equal(countdown(briefs[1],Date.parse('2027-01-04T14:59Z')).label,'1 min left')
+ assert.equal(countdown(briefs[1],Date.parse('2027-01-04T15:00Z')).label,'Closed')
+ assert.equal(researchRecord(briefs[0]).due,'2026-12-18')
+})

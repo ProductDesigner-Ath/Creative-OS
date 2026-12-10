@@ -754,3 +754,7 @@ Initial expanded scan hit ten 404s from invalid board identifiers. Removed inval
 ## 2026-12-10 — Direct buyer and partnership screening
 
 Call scanPosts in apps/outreach/lib/public-posts.mjs to reproduce the 16 public feed searches. Two launches and a DIY post matched broad wording. Fixed the punctuation boundary after a second run retained both launches. Third run returned zero matches and no source errors. Discover now distinguishes partnership language and public authors from verified buyers. Two manually reviewed procurement briefs include expiry, submission instructions and research-only intake. Published recipients are in notes, not campaign email fields. No automated RFP refresh or decision-maker verification. 81 tests and production build passed with bundle size warning. Branch only, no deployment, browser test, AE changes or email activity. Next automate tender sourcing and validate eligibility.
+
+## 2026-12-10 — Proposal timeline
+
+Discover previously listed static dates without urgency. Added India calendar countdowns, open and closed views, exact cutoff handling and due date handoff. CDCPDA time is unknown, with Pacific day end used for archiving only. Open /?view=discover and save both requests. Verified 8 and 25 days, 119 hiring listings and both saved states after browser reload in local preview. 82 tests passed and build succeeded with chunk size warning. No production deployment, AE changes or outreach. Source refresh for these curated briefs remains manual.

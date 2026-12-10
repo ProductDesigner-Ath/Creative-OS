@@ -1,4 +1,5 @@
-import {currentBriefs,researchRecord} from '../lib/briefs.mjs'
+import Timeline from './Timeline.jsx'
+import {researchRecord} from '../lib/briefs.mjs'
 import React,{useState} from 'react'
 import {Card} from '@/components/ui/card'
 import {Button} from '@/components/ui/button'
@@ -21,17 +22,9 @@ export default function Market({known,add}){
     } catch {setError('Could not save this company. Check Lead Desk before retrying.')}
     finally{setPending(false)}
   }
-  const briefs=currentBriefs()
+
   return <Card className="panel">
-    {briefs.length>0 && <><h2>Open proposal requests</h2>
-    <small>Reviewed 10 Dec 2026 · Check amendments and vendor eligibility. Use only the submission route listed.</small>
-    {briefs.map(b=><div className="pipe-form" key={b.listing}>
-      <strong>{b.company} · {b.opportunity}</strong>
-      <span>{b.deadline} · {b.contact}</span>
-      <p>{b.notes}</p>
-      <div className="pipe-controls"><a href={b.listing} target="_blank" rel="noreferrer">Read original RFP ↗</a>
-      <Button variant="outline" disabled={pending||known.has(companyKey(b))} onClick={()=>save(b)}>{known.has(companyKey(b))?'In Lead Desk':'Add for research'}</Button></div>
-    </div>)}</>}
+    <Timeline known={known} pending={pending} save={save}/>
     <h2>Design hiring signals</h2>
     <p>{snapshot.boards} boards checked {new Date(snapshot.checkedAt).toLocaleString()} · {rows.length} matching listings. Confirm eligibility and agency interest before outreach.</p>
     <Input aria-label="Search hiring signals" placeholder="Company, role, location or restriction" value={query} onChange={e=>{setQuery(e.target.value);setLimit(6)}}/>
