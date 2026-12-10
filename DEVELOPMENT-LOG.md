@@ -742,3 +742,7 @@ Added reviewed day 3/7/15 Gmail thread scheduling, reply polling, Hunter contact
 ## 2026-12-10 — Lead generation branch, first collector
 
 Existing company lookup lacked a dedicated multi-board hiring scan. Added local Ashby and Greenhouse collection, source grouping and email candidates for review. Reproduction and scope in services/discovery/README.md. Sandbox network blocked the first scan. Approved network run returned 30 listings from four boards and one distinct email candidate. Three fixture tests passed. No deployment, scheduler, database writes, outreach or AE changes. Next expand source coverage and validate contact relevance.
+
+## 2026-12-10 — Lever and restricted discovery runner
+
+Added public Lever pagination using documented fields and no third-party packages. See services/discovery/README.md for review and reproduction. Initial restricted run denied snapshot rename. Granted read access to runs alongside write access. Five fixture tests passed and five boards responded with 30 matching listings total, zero from Spotify. Branch only, no deployment, Gmail or AE changes. Next validate more Lever boards and expand discovery.

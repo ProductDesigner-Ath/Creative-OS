@@ -22,16 +22,41 @@ export function collect(company, jobs) {
   return [...results.values()]
 }
 
+async function listings(provider,slug,get) {
+  const base = {
+    ashby:'https://api.ashbyhq.com/posting-api/job-board/',
+    greenhouse:'https://boards-api.greenhouse.io/v1/boards/',
+    lever:'https://api.lever.co/v0/postings/'
+  }
+  if (!Object.hasOwn(base,provider)) throw Error('Unknown provider')
+  const jobs = []
+  for (let page=0;page<20;page++) {
+    const suffix = provider==='lever' ? '?mode=json&limit=100&skip='+(page*100) :
+      provider==='greenhouse' ? '/jobs?content=true' : ''
+    const response = await get(base[provider]+slug+suffix,{
+      signal:AbortSignal.timeout(20000),redirect:'error',credentials:'omit'
+    })
+    if (!response.ok) throw Error('HTTP '+response.status)
+    const data = await response.json()
+    if (provider!=='lever') return data.jobs
+    if (!Array.isArray(data)) throw Error('Invalid Lever response')
+    for (const row of data) {
+      const url = URL.parse(row.hostedUrl)
+      if (url?.origin!=='https://jobs.lever.co' || !url.pathname.startsWith('/'+slug+'/')) continue
+      jobs.push({id:row.id,title:row.text,jobUrl:url.href,
+        descriptionPlain:row.descriptionPlain,employmentType:row.categories?.commitment})
+    }
+    if (data.length<100) return jobs
+  }
+  throw Error('Lever pagination limit')
+}
+
 export async function scan(boards, get=fetch) {
   const companies = new Map(), errors = []
   for (const [company,provider,slug] of boards) {
     try {
       if (!/^[a-z0-9_-]+$/i.test(slug)) throw Error('Invalid board')
-      const endpoint = provider==='ashby' ? 'https://api.ashbyhq.com/posting-api/job-board/'+slug :
-        'https://boards-api.greenhouse.io/v1/boards/'+slug+'/jobs?content=true'
-      const response = await get(endpoint,{signal:AbortSignal.timeout(20000)})
-      if (!response.ok) throw Error('HTTP '+response.status)
-      const {jobs} = await response.json()
+      const jobs = await listings(provider,slug,get)
       if (!Array.isArray(jobs)) throw Error('Invalid jobs')
       for (const item of collect(company,jobs)) {
         const key = companyKey(item)
@@ -44,7 +69,7 @@ export async function scan(boards, get=fetch) {
 }
 
 if (import.meta.main) {
-  const boards = [['Notion','ashby','notion'],['Linear','ashby','linear'],['Figma','greenhouse','figma'],['Stripe','greenhouse','stripe']]
+  const boards = [['Spotify','lever','spotify'],['Notion','ashby','notion'],['Linear','ashby','linear'],['Figma','greenhouse','figma'],['Stripe','greenhouse','stripe']]
   const report = await scan(boards)
   const dir = new URL('./runs/',import.meta.url)
   await mkdir(dir,{recursive:true,mode:0o700})
