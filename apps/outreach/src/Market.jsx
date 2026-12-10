@@ -7,12 +7,12 @@ import {Input} from '@/components/ui/input'
 import {companyKey} from '../lib/pipeline.mjs'
 import snapshot from './market.json'
 
-export default function Market({known,add,buyers}){
+export default function Market({feed,known,add,buyers}){
   const [query,setQuery]=useState('')
   const [limit,setLimit]=useState(6)
   const [pending,setPending]=useState(false)
   const [error,setError]=useState('')
-  const rows=snapshot.rows.filter(row=>[row.company,row.title,row.location,row.priority].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const rows=(feed?.jobs?.length?feed.jobs:snapshot.rows).filter(row=>[row.company,row.title,row.location,row.priority].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   async function save(row){
     setPending(true)
     setError('')
@@ -26,7 +26,7 @@ export default function Market({known,add,buyers}){
   return <Card className="panel">
     {buyers ? <Timeline known={known} pending={pending} save={save}/> : <>
     <h2>Design hiring signals</h2>
-    <p>{snapshot.boards} boards checked {new Date(snapshot.checkedAt).toLocaleString()} · {rows.length} matching listings. Confirm eligibility and agency interest before outreach.</p>
+    <p>{snapshot.boards} boards checked {new Date(feed?.history?.[0]?.at||snapshot.checkedAt).toLocaleString()} · {rows.length} matching listings. Confirm eligibility and agency interest before outreach.</p>
     <Input aria-label="Search hiring signals" placeholder="Company, role, location or restriction" value={query} onChange={e=>{setQuery(e.target.value);setLimit(6)}}/>
 
     {rows.slice(0,limit).map(row=>{
@@ -34,7 +34,7 @@ export default function Market({known,add,buyers}){
       return <div key={row.source} className="pipe-controls">
         <strong>{row.company}</strong>
         <a href={row.source} target="_blank" rel="noopener noreferrer">{row.title} ↗</a>
-        <span>{row.location || 'Location unknown'} · {row.priority}</span>
+        <span>{row.location || 'Location unknown'} · {row.priority} {row.lastSeen && '· Seen '+new Date(row.lastSeen).toLocaleDateString()}</span>
         <Button variant="outline" disabled={pending||saved} onClick={()=>save(row)}>{saved?'In Lead Desk':'Add for research'}</Button>
       </div>
     })}

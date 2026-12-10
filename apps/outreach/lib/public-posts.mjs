@@ -31,13 +31,47 @@ export async function scanPosts(fetcher=fetch,now=Date.now()){
  return {posts:[...found.values()].sort((a,b)=>b.score-a.score||Date.parse(b.date)-Date.parse(a.date)).slice(0,40),failed:[...new Set(failed)],available:feeds.length-failed.length};
 }
 
-export async function publicFeed(db,force=false){
+import {scan,registry} from './boards.mjs'
+import {parse,source} from './tender-source.mjs'
+
+export function mergeScan(previous, fresh, key, at, limit=1000){
+ const rows=new Map(previous.map(r=>[r[key],r]))
+ for(const item of fresh){
+   const id=item[key]
+   rows.set(id,{...item,firstSeen:rows.get(id)?.firstSeen||at,lastSeen:at})
+ }
+ return [...rows.values()].sort((a,b)=>String(b.lastSeen).localeCompare(String(a.lastSeen))).slice(0,limit)
+}
+
+export async function cloudScan(previous={},get=fetch){
+ const stop=AbortSignal.timeout(40000)
+ const request=(url,opts)=>get(url,{...opts,signal:AbortSignal.any([stop,opts.signal])})
+ const [social,boards,tenders]=await Promise.all([
+   scanPosts(request),scan(registry(),request),
+   request(source,{redirect:'error',signal:AbortSignal.timeout(12000)}).then(async r=>{
+     if(!r.ok)throw Error('directory')
+     return parse(await r.text())
+   }).catch(()=>null)
+ ])
+ const at=new Date().toISOString()
+ const jobs=boards.companies.flat().map(({publishedEmailsForReview,...row})=>row)
+ const run={at,boards:boards.boards-boards.errors.length,errors:boards.errors,posts:social.posts.length,
+   searches:social.available,failed:social.failed,jobs:jobs.length,tenders:tenders?.length??null}
+ return {...social,posts:mergeScan(previous.posts||[],social.posts,'listing',at,300),
+   jobs:mergeScan(previous.jobs||[],jobs,'source',at),
+   tenders:mergeScan(previous.tenders||[],tenders||[],'url',at),
+   history:[run,...(previous.history||[])].slice(0,180)}
+}
+
+export async function publicFeed(db,force=false,scheduled=false){
  const table=db.from('creative_os_public_requests');
  const {data,error}=await table.select('scanned_at,feed').eq('id',true).maybeSingle();
  if(error)throw Error('discovery_storage');
- if(data && Date.now()-Date.parse(data.scanned_at)<(force?900000:86400000))return {...data.feed,scanned:data.scanned_at};
- const feed=await scanPosts();
- if(!feed.available)return {...feed,posts:data?.feed.posts||[],scanned:data?.scanned_at};
+ if(!scheduled && !force)return {...(data?.feed||{posts:[],failed:[]}),scanned:data?.scanned_at}
+ if(data && Date.now()-Date.parse(data.scanned_at)<900000 && (!scheduled||data.feed.history?.length))return {...data.feed,scanned:data.scanned_at}
+ const previous=data?.feed||{}
+ const feed=scheduled?await cloudScan(previous):await scanPosts()
+ if(!scheduled)return {...previous,...feed,posts:mergeScan(previous.posts||[],feed.posts,'listing',new Date().toISOString(),300),scanned:new Date().toISOString()}
  const scanned=new Date().toISOString();
  const saved=await table.upsert({id:true,feed,scanned_at:scanned});
  if(saved.error)throw Error('discovery_storage');

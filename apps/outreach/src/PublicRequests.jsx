@@ -50,7 +50,7 @@ export default function PublicRequests({client,data,commit}){
    {client&&<Button disabled={busy||!!draft} variant="outline" onClick={refresh}>Refresh posts</Button>}
   </div>
   <div className="pipe-form">
-   <small>{client?'Mastodon and Hacker News · Global · Last 30 days · Refreshes daily, cached for 15 minutes':'Sign in for the daily public feed. Search and save links here.'}</small>
+   <small>{client?'Mastodon and Hacker News · Global · Last 30 days · Cloud scans twice daily':'Sign in for the cloud public feed. Search and save links here.'}</small>
    {feed?.scanned&&<small>Last checked {new Date(feed.scanned).toLocaleString()}</small>}
    {!!feed?.failed.length&&<Feedback tone="warning">Some searches failed on {feed.failed.join(', ')}. Results may be incomplete.</Feedback>}
    {feed&&!posts.length&&<small>No new matching requests. Try a direct platform search below.</small>}

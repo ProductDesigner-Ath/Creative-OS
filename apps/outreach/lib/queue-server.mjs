@@ -59,14 +59,14 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
   res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');
   let config;
   try {
-   const independent=['signals','brief','enrich','discover','discovery-tick','drafting-status','history'].includes(req.query?.action) || (req.query?.action==='draft' && !req.body?.step);
+   const independent=['discovery-evening','signals','brief','enrich','discover','discovery-tick','drafting-status','history'].includes(req.query?.action) || (req.query?.action==='draft' && !req.body?.step);
    if(independent){
     const url=new URL(env.APP_URL);
     if(url.protocol!=='https:' || url.origin!==env.APP_URL || !env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY)throw Error('setup_required');
     config={origin:url.origin};
    }else config=settings(env);
   } catch {return json(res,503,{error:'Server setup is incomplete.'});}
-  const action=req.query?.action;if(!['warmup-review','warmup','warmup-setup','status','history','drafting-status','draft','slot','schedule','settings','reply-review','domain-health','signals','brief','enrich','cancel','enrol','tick','reply-tick','discover','discovery-tick'].includes(action))return json(res,404,{error:'Not found.'});
+  const action=req.query?.action==='discovery-evening'?'discovery-tick':req.query?.action;if(!['warmup-review','warmup','warmup-setup','status','history','drafting-status','draft','slot','schedule','settings','reply-review','domain-health','discovery-evening','signals','brief','enrich','cancel','enrol','tick','reply-tick','discover','discovery-tick'].includes(action))return json(res,404,{error:'Not found.'});
   const daily=action==='discovery-tick' && req.method==='GET';
   if(!daily && req.method!==(['status','history','drafting-status'].includes(action)?'GET':'POST'))return json(res,405,{error:'Method not allowed.'});
   const db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY);
@@ -86,8 +86,8 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     const key=daily?env.CRON_SECRET:env.QUEUE_WORKER_SECRET;
     if(!key || key.length<32 || !secretMatches(req.headers.authorization,'Bearer '+key))return json(res,401,{error:'Unauthorized.'});
     if(!daily)return json(res,200,{state:'disabled'});
-    const signals=await publicFeed(db,true);
-    return json(res,200,{completed:0,failed:0,feeds:signals.available||0});
+    const signals=await publicFeed(db,true,true);
+    return json(res,200,{completed:0,failed:0,feeds:signals.available||0,run:signals.history?.[0]});
    }
    if(action==='tick'){
     if(!workerAuthorized(req.headers.authorization,env))return json(res,401,{error:'Unauthorized.'});
