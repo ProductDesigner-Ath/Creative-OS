@@ -746,3 +746,7 @@ Existing company lookup lacked a dedicated multi-board hiring scan. Added local 
 ## 2026-12-10 — Lever and restricted discovery runner
 
 Added public Lever pagination using documented fields and no third-party packages. See services/discovery/README.md for review and reproduction. Initial restricted run denied snapshot rename. Granted read access to runs alongside write access. Five fixture tests passed and five boards responded with 30 matching listings total, zero from Spotify. Branch only, no deployment, Gmail or AE changes. Next validate more Lever boards and expand discovery.
+
+## 2026-12-10 — Expanded market test and Discover integration
+
+Initial expanded scan hit ten 404s from invalid board identifiers. Removed invalid entries, added location review after hybrid contracts ranked too highly and flagged Velir's application constraint. Two clean 50-board runs yielded 119 unique posting URLs across 28 companies each. Reproduce via services/discovery/README.md. Dated public snapshot in Discover with manual research intake. All 79 tests passed and Vite built with a chunk size warning. Server rendering confirmed count, source and existing company state despite sandbox blocking Vite's optional WebSocket. All 119 records passed in-memory source and inactive outreach checks. No browser or production database test. No deployment, Gmail or AE changes. Next validate agency eligibility and add direct buyer sources.

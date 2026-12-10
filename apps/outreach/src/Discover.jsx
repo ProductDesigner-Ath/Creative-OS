@@ -1,3 +1,4 @@
+import Market from "./Market.jsx";
 import PublicRequests from "./PublicRequests.jsx";
 import React,{useEffect,useState} from 'react';
 import {Card} from '@/components/ui/card';
@@ -54,7 +55,7 @@ export default function Discover({client,data,commit,initialMarket='EU'}){
     const merged=mergeLeads(data.leads,leads);
     if(merged.added)await commit({...data,leads:merged.leads},'Added '+item.company+' for research');
   }
-  return <><PublicRequests client={client} data={data} commit={commit}/><Card className="panel">
+  return <><Market known={known} add={add}/><PublicRequests client={client} data={data} commit={commit}/><Card className="panel">
     <div className="pipe-controls">
       <NativeSelect aria-label="Target market" disabled={busy} value={market} onChange={e=>{setMarket(e.target.value);setPage(0);}}>
         {Object.keys(markets).map(id=><NativeSelectOption key={id}>{id}</NativeSelectOption>)}

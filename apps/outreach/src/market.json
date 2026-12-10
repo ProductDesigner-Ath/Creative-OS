@@ -1,0 +1,839 @@
+{
+  "checkedAt": "2026-12-10T02:28:46.439Z",
+  "boards": 50,
+  "rows": [
+    {
+      "company": "Superside",
+      "title": "Creative (Motion Design)",
+      "source": "https://jobs.lever.co/superside/b714cc57-df70-483e-be78-5cd898339e9a",
+      "location": "Global",
+      "priority": "Review first"
+    },
+    {
+      "company": "Asana",
+      "title": "Product Designer, Coordinate",
+      "source": "https://www.asana.com/jobs/apply/7587002?gh_jid=7587002",
+      "location": "Warsaw",
+      "priority": "Check restrictions"
+    },
+    {
+      "company": "Asana",
+      "title": "Senior Manager, Product Design",
+      "source": "https://www.asana.com/jobs/apply/8369142?gh_jid=8369142",
+      "location": "Vancouver, BC",
+      "priority": "Check restrictions"
+    },
+    {
+      "company": "Asana",
+      "title": "Senior Product Designer, Platform (Integrations & Permissions)",
+      "source": "https://www.asana.com/jobs/apply/8415618?gh_jid=8415618",
+      "location": "Vancouver, BC",
+      "priority": "Check restrictions"
+    },
+    {
+      "company": "Asana",
+      "title": "Staff Product Designer",
+      "source": "https://www.asana.com/jobs/apply/8369137?gh_jid=8369137",
+      "location": "New York City",
+      "priority": "Check restrictions"
+    },
+    {
+      "company": "Asana",
+      "title": "Staff Product Designer, AI",
+      "source": "https://www.asana.com/jobs/apply/8369132?gh_jid=8369132",
+      "location": "San Francisco",
+      "priority": "Check restrictions"
+    },
+    {
+      "company": "Boosta",
+      "title": "Motion Designer",
+      "source": "https://job-boards.eu.greenhouse.io/boosta/jobs/5030381101",
+      "location": "Remote, Europe; Remote, Ukraine",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Boosta",
+      "title": "Product Designer | Logos",
+      "source": "https://job-boards.eu.greenhouse.io/boosta/jobs/5055117101",
+      "location": "Remote, Europe; Remote, Ukraine",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Bounce",
+      "title": "Product Designer",
+      "source": "https://jobs.ashbyhq.com/Bounce/c6b97346-9072-4311-94a3-e68ef740394e",
+      "location": "Lisbon",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Bounce",
+      "title": "Senior Product Designer",
+      "source": "https://jobs.ashbyhq.com/Bounce/a787155b-7784-41df-9e5f-a845615a6aa7",
+      "location": "Lisbon",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Co–Star",
+      "title": "Brand Designer ",
+      "source": "https://job-boards.greenhouse.io/costar/jobs/6126693004",
+      "location": "Remote",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Co–Star",
+      "title": "Product Designer",
+      "source": "https://job-boards.greenhouse.io/costar/jobs/6126531004",
+      "location": "Hybrid: New York or San Francisco ",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Co–Star",
+      "title": "Senior Product Designer",
+      "source": "https://job-boards.greenhouse.io/costar/jobs/6123886004",
+      "location": "Hybrid: New York or San Francisco ",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Coinbase",
+      "title": "Senior Product Creative Designer",
+      "source": "https://www.coinbase.com/careers/positions/8402798?gh_jid=8402798",
+      "location": "Remote - USA",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Coinbase",
+      "title": "Senior Product Designer, Coinbase One",
+      "source": "https://www.coinbase.com/careers/positions/8114474?gh_jid=8114474",
+      "location": "Remote - USA",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Coinbase",
+      "title": "Senior Product Designer, Developer Foundations",
+      "source": "https://www.coinbase.com/careers/positions/8301285?gh_jid=8301285",
+      "location": "Remote - USA",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Coinbase",
+      "title": "Senior Product Designer, Platform",
+      "source": "https://www.coinbase.com/careers/positions/8280149?gh_jid=8280149",
+      "location": "Remote - USA",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Coinbase",
+      "title": "Senior Product Designer, Prediction Markets",
+      "source": "https://www.coinbase.com/careers/positions/8407169?gh_jid=8407169",
+      "location": "Remote - USA",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Coinbase",
+      "title": "Staff Product Designer, Equities & Options",
+      "source": "https://www.coinbase.com/careers/positions/8439583?gh_jid=8439583",
+      "location": "Remote - USA",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Coinbase",
+      "title": "Staff Product Designer, Onchain Yield & Investments ",
+      "source": "https://www.coinbase.com/careers/positions/8397873?gh_jid=8397873",
+      "location": "Remote - USA",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Critical Mass",
+      "title": "Visual Designer",
+      "source": "https://job-boards.greenhouse.io/criticalmass/jobs/8419432",
+      "location": "San Jose, Costa Rica",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Critical Mass",
+      "title": "Visual Designer & Illustrator",
+      "source": "https://job-boards.greenhouse.io/criticalmass/jobs/8419434",
+      "location": "San Jose, Costa Rica",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Discord",
+      "title": "Senior Product Designer, Consumer Revenue",
+      "source": "https://job-boards.greenhouse.io/discord/jobs/8731898002",
+      "location": "San Francisco Bay Area",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Discord",
+      "title": "Senior Staff Brand Designer",
+      "source": "https://job-boards.greenhouse.io/discord/jobs/8933480002",
+      "location": "San Francisco Bay Area",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Dropbox",
+      "title": "Director of Product Design",
+      "source": "https://jobs.dropbox.com/listing/8417461?gh_jid=8417461",
+      "location": "Remote - US: Select locations",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Dropbox",
+      "title": "Director of Product Design ",
+      "source": "https://jobs.dropbox.com/listing/8417464?gh_jid=8417464",
+      "location": "Remote - Canada: Select locations",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Dropbox",
+      "title": "Product Designer",
+      "source": "https://jobs.dropbox.com/listing/8404838?gh_jid=8404838",
+      "location": "Remote - US: Select locations",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Dropbox",
+      "title": "Product Designer",
+      "source": "https://jobs.dropbox.com/listing/8404841?gh_jid=8404841",
+      "location": "Remote - Canada: Select locations",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Dropbox",
+      "title": "Staff Product Designer",
+      "source": "https://jobs.dropbox.com/listing/8417417?gh_jid=8417417",
+      "location": "Remote - US: Select locations",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Dropbox",
+      "title": "Staff Product Designer",
+      "source": "https://jobs.dropbox.com/listing/8417420?gh_jid=8417420",
+      "location": "Remote - Canada: Select locations",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Duolingo",
+      "title": "Director of Product Design",
+      "source": "https://careers.duolingo.com/jobs/8979122002?gh_jid=8979122002",
+      "location": "New York, NY; Pittsburgh, PA",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Duolingo",
+      "title": "Senior Product Designer",
+      "source": "https://careers.duolingo.com/jobs/8489189002?gh_jid=8489189002",
+      "location": "New York, NY; Pittsburgh, PA",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Duolingo",
+      "title": "Senior Product Designer",
+      "source": "https://careers.duolingo.com/jobs/8675713002?gh_jid=8675713002",
+      "location": "Beijing, China",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Duolingo",
+      "title": "Staff Product Designer, Monetization",
+      "source": "https://careers.duolingo.com/jobs/8729596002?gh_jid=8729596002",
+      "location": "New York, NY; Pittsburgh, PA",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Figma",
+      "title": "Brand Designer, Web",
+      "source": "https://boards.greenhouse.io/figma/jobs/6216211004?gh_jid=6216211004",
+      "location": "San Francisco, CA • New York, NY • United States",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Figma",
+      "title": "Director, Product Design - AI & Context",
+      "source": "https://boards.greenhouse.io/figma/jobs/6201114004?gh_jid=6201114004",
+      "location": "San Francisco, CA • New York, NY • United States",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Figma",
+      "title": "Director, Product Design - Systems & Infrastructure ",
+      "source": "https://boards.greenhouse.io/figma/jobs/6251950004?gh_jid=6251950004",
+      "location": "San Francisco, CA • New York, NY • United States",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Figma",
+      "title": "Motion Designer - Figma Weave (Tel Aviv, Israel) ",
+      "source": "https://boards.greenhouse.io/figma/jobs/6266114004?gh_jid=6266114004",
+      "location": "Tel Aviv, Israel",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Figma",
+      "title": "Product Designer, AI Models",
+      "source": "https://boards.greenhouse.io/figma/jobs/5711913004?gh_jid=5711913004",
+      "location": "San Francisco, CA • New York, NY • United States",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Figma",
+      "title": "Product Designer, CMS",
+      "source": "https://boards.greenhouse.io/figma/jobs/6126976004?gh_jid=6126976004",
+      "location": "San Francisco, CA • New York, NY • United States",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Figma",
+      "title": "Product Designer, Core Experience",
+      "source": "https://boards.greenhouse.io/figma/jobs/6231027004?gh_jid=6231027004",
+      "location": "San Francisco, CA • New York, NY • United States",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Figma",
+      "title": "Product Designer - Figma Weave (Tel Aviv, Israel)",
+      "source": "https://boards.greenhouse.io/figma/jobs/6247174004?gh_jid=6247174004",
+      "location": "Tel Aviv, Israel",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Figma",
+      "title": "Product Designer, Growth",
+      "source": "https://boards.greenhouse.io/figma/jobs/6251104004?gh_jid=6251104004",
+      "location": "San Francisco, CA • New York, NY • United States",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Intercom",
+      "title": "Senior Product Designer",
+      "source": "https://job-boards.greenhouse.io/intercom/jobs/7861866",
+      "location": "London, England",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Intercom",
+      "title": "Senior Product Designer",
+      "source": "https://job-boards.greenhouse.io/intercom/jobs/7862050",
+      "location": "Dublin, Ireland",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Intercom",
+      "title": "Staff/Principal Product Designer",
+      "source": "https://job-boards.greenhouse.io/intercom/jobs/7862038",
+      "location": "Dublin, Ireland",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Intercom",
+      "title": "Staff/Principal Product Designer",
+      "source": "https://job-boards.greenhouse.io/intercom/jobs/7862042",
+      "location": "London, England",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Intercom",
+      "title": "Staff/Principal Product Designer",
+      "source": "https://job-boards.greenhouse.io/intercom/jobs/6706842",
+      "location": "Berlin, Germany",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Linear",
+      "title": "Senior / Staff Product Designer",
+      "source": "https://jobs.ashbyhq.com/linear/a264869e-f058-487c-ab7f-9b77dffa427c",
+      "location": "North America",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Linear",
+      "title": "Mobile Product Designer",
+      "source": "https://jobs.ashbyhq.com/linear/eac7f181-d658-4943-9430-51bae2bcd110",
+      "location": "North America",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Linear",
+      "title": "Senior / Staff Product Designer",
+      "source": "https://jobs.ashbyhq.com/linear/ba8a41d2-4198-481a-a7f4-e09c5364ff7f",
+      "location": "Europe",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Lovable",
+      "title": "Brand Designer, Web",
+      "source": "https://jobs.ashbyhq.com/lovable/76f4a64e-b343-4c0e-b5f1-ea7686001346",
+      "location": "London",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Lovable",
+      "title": "Staff / Principal Product Designer",
+      "source": "https://jobs.ashbyhq.com/lovable/5635b88f-a361-4f5f-8209-ca343a003947",
+      "location": "Stockholm",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Lovable",
+      "title": "Brand Designer, AI & Ops",
+      "source": "https://jobs.ashbyhq.com/lovable/df79d83b-e366-4998-afdd-694d06183d75",
+      "location": "London",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Notion",
+      "title": "Brand Designer, Creative Studio",
+      "source": "https://jobs.ashbyhq.com/notion/59f2246d-9cb5-4e97-879e-46c902dc276a",
+      "location": "New York, New York",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "OpenAI",
+      "title": "Product Designer, Growth",
+      "source": "https://jobs.ashbyhq.com/openai/3d71df2d-7d19-4ca9-97c4-b361c8a362f9",
+      "location": "San Francisco",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "OpenAI",
+      "title": "Product Designer, Payments",
+      "source": "https://jobs.ashbyhq.com/openai/3813977e-5940-456d-bf5a-16efcdc3a6dc",
+      "location": "San Francisco",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "OpenAI",
+      "title": "Product Designer, Education",
+      "source": "https://jobs.ashbyhq.com/openai/4885f56d-9f59-4c40-81d8-c33a167cb26c",
+      "location": "San Francisco",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "OpenAI",
+      "title": "Product Designer, Consumer Verticals",
+      "source": "https://jobs.ashbyhq.com/openai/2ee19240-419a-479a-a00e-72436ae2b27a",
+      "location": "San Francisco",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "OpenAI",
+      "title": "Product Designer, Physical Engineering",
+      "source": "https://jobs.ashbyhq.com/openai/8e754a28-926e-40f9-b33d-6e2b838ef5dd",
+      "location": "San Francisco",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "OpenAI",
+      "title": "Product Designer, Advertiser Experiences",
+      "source": "https://jobs.ashbyhq.com/openai/919b3666-14c2-4c70-b28c-7a49fedc418e",
+      "location": "San Francisco",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Perplexity",
+      "title": "Motion Designer",
+      "source": "https://jobs.ashbyhq.com/Perplexity/39d520eb-6b81-4b61-8b23-5efcdac4cad9",
+      "location": "New York City",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Perplexity",
+      "title": "Brand Designer, Growth",
+      "source": "https://jobs.ashbyhq.com/Perplexity/04d73be4-8a69-4e62-9b0d-e9b7968cf860",
+      "location": "San Francisco",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Perplexity",
+      "title": "Lead Product Designer, Growth",
+      "source": "https://jobs.ashbyhq.com/Perplexity/74a5eaeb-0a4b-412b-ac3a-ad73403b3fb7",
+      "location": "San Francisco",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Perplexity",
+      "title": "Lead Product Designer, Enterprise",
+      "source": "https://jobs.ashbyhq.com/Perplexity/9ce0fef8-7ead-4c0d-a71e-433bdd5b4d82",
+      "location": "San Francisco",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Perplexity",
+      "title": "Lead Product Designer, Mobile (Native & Mobile)",
+      "source": "https://jobs.ashbyhq.com/Perplexity/1354f2e8-56c8-4a66-81f8-eb5d5b944506",
+      "location": "San Francisco",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Perplexity",
+      "title": "Lead Product Designer, Growth (Mobile)",
+      "source": "https://jobs.ashbyhq.com/Perplexity/14a45e74-9cde-4622-8172-1b6968810802",
+      "location": "San Francisco",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Perplexity",
+      "title": "Senior Art Director",
+      "source": "https://jobs.ashbyhq.com/Perplexity/35eb74aa-63e6-485a-a1da-061d4004ab50",
+      "location": "San Francisco",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Pinterest",
+      "title": "Lead Art Director",
+      "source": "https://www.pinterestcareers.com/jobs/?gh_jid=8268340",
+      "location": "London, UK",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Pinterest",
+      "title": "Sr. Product Designer - Measurement, Data, & AI",
+      "source": "https://www.pinterestcareers.com/jobs/?gh_jid=8249279",
+      "location": "San Francisco, CA, US; Remote, US",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Pinterest",
+      "title": "Staff Motion Designer, Design Innovation",
+      "source": "https://www.pinterestcareers.com/jobs/?gh_jid=8302281",
+      "location": "San Francisco, CA, US; Remote, US",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Ramp",
+      "title": "Product Designer",
+      "source": "https://jobs.ashbyhq.com/ramp/eca54d0e-232a-4c3e-bfcc-d6c6add393f5",
+      "location": "New York, NY (HQ)",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Ramp",
+      "title": "Director, Product Design",
+      "source": "https://jobs.ashbyhq.com/ramp/78b98c66-af59-4fa8-a5ae-d8af8d737976",
+      "location": "New York, NY (HQ)",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Ramp",
+      "title": "Principal Brand Designer",
+      "source": "https://jobs.ashbyhq.com/ramp/72c3ef8f-e390-4ee1-9c0d-83b7b616ee17",
+      "location": "New York, NY (HQ)",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Ramp",
+      "title": "Principal Product Designer, Design Systems Lead",
+      "source": "https://jobs.ashbyhq.com/ramp/baa94095-c976-46d0-8d18-25a951950714",
+      "location": "New York, NY (HQ)",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Ramp",
+      "title": "Senior Web Designer, Growth",
+      "source": "https://jobs.ashbyhq.com/ramp/71d6bbfc-95dd-4e20-9876-8f732207abc5",
+      "location": "San Francisco, CA",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Ramp",
+      "title": "Web Design Manager",
+      "source": "https://jobs.ashbyhq.com/ramp/adcef3bb-54a8-48e1-a63f-5a22051f2917",
+      "location": "New York, NY (HQ)",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Ramp",
+      "title": "Senior Brand Design Recruiter",
+      "source": "https://jobs.ashbyhq.com/ramp/9ef1c3f4-c5bb-46ae-b03c-3f79205e1102",
+      "location": "New York, NY (HQ)",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Ramp",
+      "title": "Staff Motion Designer, Growth",
+      "source": "https://jobs.ashbyhq.com/ramp/182baee3-b452-4ec2-a73b-7d626a0b6d55",
+      "location": "San Francisco, CA",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Ramp",
+      "title": "Senior Brand Designer, Product Launches",
+      "source": "https://jobs.ashbyhq.com/ramp/506cd527-efa4-482a-8b29-e9cd06b9a0c7",
+      "location": "New York, NY (HQ)",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Ramp",
+      "title": "Senior Motion Designer, Campaigns ",
+      "source": "https://jobs.ashbyhq.com/ramp/5decb4c1-dcc0-495b-a7d3-24df50b3fee9",
+      "location": "London, UK",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Ramp",
+      "title": "Staff Web Designer ",
+      "source": "https://jobs.ashbyhq.com/ramp/0f820e50-5036-4f16-afb3-e944e524242d",
+      "location": "New York, NY (HQ)",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Roblox",
+      "title": "Product Designer, Creator Services",
+      "source": "https://careers.roblox.com/jobs/8304526?gh_jid=8304526",
+      "location": "San Mateo, CA, United States",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Roblox",
+      "title": "Product Designer, Marketing Systems",
+      "source": "https://careers.roblox.com/jobs/8240434?gh_jid=8240434",
+      "location": "San Mateo, CA, United States",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Roblox",
+      "title": "Senior Product Designer (Short Term)",
+      "source": "https://careers.roblox.com/jobs/8335319?gh_jid=8335319",
+      "location": "San Mateo, CA, United States",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Saylor Agency",
+      "title": "Art Director (Freelance)",
+      "source": "https://job-boards.greenhouse.io/saylor/jobs/5398801008",
+      "location": "Los Angeles (Hybrid)",
+      "priority": "Check restrictions"
+    },
+    {
+      "company": "Saylor Agency",
+      "title": "Graphic Designer (Freelance)",
+      "source": "https://job-boards.greenhouse.io/saylor/jobs/5398800008",
+      "location": "Los Angeles (Hybrid)",
+      "priority": "Check restrictions"
+    },
+    {
+      "company": "Saylor Agency",
+      "title": "Social Graphic Designer (Contract)",
+      "source": "https://job-boards.greenhouse.io/saylor/jobs/5199121008",
+      "location": "Los Angeles (Hybrid)",
+      "priority": "Check restrictions"
+    },
+    {
+      "company": "Stripe",
+      "title": "Motion Designer 3D, Stripe Identity",
+      "source": "https://stripe.com/jobs/search?gh_jid=8265389",
+      "location": "Barcelona",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Product Designer - Dashboard",
+      "source": "https://stripe.com/jobs/search?gh_jid=7980578",
+      "location": "US / Canada",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Product Designer, Design AI",
+      "source": "https://stripe.com/jobs/search?gh_jid=8464591",
+      "location": "US / Canada",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Product Designer, Design Systems",
+      "source": "https://stripe.com/jobs/search?gh_jid=7983076",
+      "location": "Spain",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Product Designer, Global",
+      "source": "https://stripe.com/jobs/search?gh_jid=7861422",
+      "location": "Ireland",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Product Designer, Internal Tools",
+      "source": "https://stripe.com/jobs/search?gh_jid=7954207",
+      "location": "US / Canada",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Product Designer, Link",
+      "source": "https://stripe.com/jobs/search?gh_jid=8155002",
+      "location": "US / Canada",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Product Designer, Revenue",
+      "source": "https://stripe.com/jobs/search?gh_jid=8448104",
+      "location": "US / Canada",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Product Designer, Terminal",
+      "source": "https://stripe.com/jobs/search?gh_jid=8282390",
+      "location": "US Remote",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Product Designer, Treasury",
+      "source": "https://stripe.com/jobs/search?gh_jid=8205126",
+      "location": "US / Canada",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Product Design Manager, Treasury ",
+      "source": "https://stripe.com/jobs/search?gh_jid=8260290",
+      "location": "US",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Senior Brand Designer, Experiential",
+      "source": "https://stripe.com/jobs/search?gh_jid=8131129",
+      "location": "US",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Senior Brand Designer, Link",
+      "source": "https://stripe.com/jobs/search?gh_jid=8172672",
+      "location": "US",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Staff Brand Designer, Creative Lab",
+      "source": "https://stripe.com/jobs/search?gh_jid=8201702",
+      "location": "US",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Staff Product Designer, Checkout",
+      "source": "https://stripe.com/jobs/search?gh_jid=8268059",
+      "location": "US / Canada",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Staff Product Designer, Link",
+      "source": "https://stripe.com/jobs/search?gh_jid=7202630",
+      "location": "NYC",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Stripe",
+      "title": "Staff Product Designer, Risk",
+      "source": "https://stripe.com/jobs/search?gh_jid=8031782",
+      "location": "US Remote",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Superside",
+      "title": "Lead Creative (Motion Design)",
+      "source": "https://jobs.lever.co/superside/e7a7bb78-c5cd-4134-a38e-11971ae06927",
+      "location": "LATAM",
+      "priority": "Check restrictions"
+    },
+    {
+      "company": "Twilio",
+      "title": "Senior Web UX Designer",
+      "source": "https://job-boards.greenhouse.io/twilio/jobs/8433710",
+      "location": "Remote - US",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Twilio",
+      "title": "Staff Product Designer",
+      "source": "https://job-boards.greenhouse.io/twilio/jobs/8310632",
+      "location": "Remote - US",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Vaynermedia",
+      "title": "Art Director",
+      "source": "https://vaynermedia.com/careers?gh_jid=8404677",
+      "location": "Singapore",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Vaynermedia",
+      "title": "Freelance Art Director",
+      "source": "https://vaynermedia.com/careers?gh_jid=7019921",
+      "location": "Philippines",
+      "priority": "Check restrictions"
+    },
+    {
+      "company": "Vaynermedia",
+      "title": "Video Editor",
+      "source": "https://vaynermedia.com/careers?gh_jid=8311958",
+      "location": "Malaysia- Remote",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Velir",
+      "title": "Senior Digital Visual Designer (Contract)",
+      "source": "https://job-boards.greenhouse.io/velir/jobs/5348990008",
+      "location": "Remote",
+      "priority": "Check US work authorization and Eastern time overlap"
+    },
+    {
+      "company": "Webflow",
+      "title": "Staff Product Designer, Agentic CMS",
+      "source": "https://jobs.ashbyhq.com/webflow/4e640a4d-ee08-4297-a479-43b9a0c55819",
+      "location": "United States",
+      "priority": "Check restrictions"
+    },
+    {
+      "company": "Webflow",
+      "title": "Staff Product Designer, Agentic CMS",
+      "source": "https://jobs.ashbyhq.com/webflow/e4895edb-07b6-414b-89b5-2eb4013bed3b",
+      "location": "Argentina",
+      "priority": "Check restrictions"
+    },
+    {
+      "company": "WITHIN",
+      "title": "Graphic Designer - CO",
+      "source": "https://job-boards.greenhouse.io/agencywithin/jobs/5016124007",
+      "location": "Bogotá, Colombia",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "WITHIN",
+      "title": "Graphic Designer (Freelancer) - MX",
+      "source": "https://job-boards.greenhouse.io/agencywithin/jobs/4403547007",
+      "location": "Mexico City, Mexico",
+      "priority": "Check restrictions"
+    },
+    {
+      "company": "WITHIN",
+      "title": "Graphic Designer - MX",
+      "source": "https://job-boards.greenhouse.io/agencywithin/jobs/5013994007",
+      "location": "Mexico City, Mexico",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Wpromote",
+      "title": "Art Director, Experiential",
+      "source": "https://jobs.lever.co/wpromote/40c8c338-4b5a-4749-853e-511c3e5dfe59",
+      "location": "New York City, New York",
+      "priority": "Hiring signal only"
+    },
+    {
+      "company": "Wpromote",
+      "title": "Performance Creative Designer",
+      "source": "https://jobs.lever.co/wpromote/3e4854c3-3031-42c8-80b8-36dc5645d44d",
+      "location": "Remote, United States",
+      "priority": "Hiring signal only"
+    }
+  ]
+}
