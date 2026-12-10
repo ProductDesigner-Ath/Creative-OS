@@ -762,3 +762,7 @@ Discover previously listed static dates without urgency. Added India calendar co
 ## 2026-12-10 — Discovery views and procurement research
 
 Separated five views to reduce clutter. Run node services/discovery/tenders.mjs then rebuild outreach to refresh the CriticalWP snapshot. Ten notices retrieved, three additional briefs checked on issuer sites. Directory-only matches require human review. The research log is a dated snapshot, not a permanent automatic history. Verified navigation and five local saved leads in browser. Corrected a component filename collision before commit to preserve existing booking and pipeline research. Build passed with size warning, 84 tests passed. Branch preview only, no production, outreach or AE changes. Next add historical storage and additional buyer sources.
+
+## 2026-12-10 — Retired company directory
+
+Removed Wikidata client, company lookup, overview schedules, server access and allowed origin. Legacy market settings are ignored. Daily public posts remain independent. Verified four Discover views and five briefs in local preview, no provider references in build, 83 tests passed. No deployment, existing records deleted or AE changes. Production needs branch rollout.

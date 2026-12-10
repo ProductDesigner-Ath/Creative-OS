@@ -5,7 +5,7 @@ import {domainHealth,classifyReply} from './intelligence.mjs';
 import {publicFeed} from './public-posts.mjs';
 import {findMarketing,researchBrief} from './research.mjs';
 import {approvedItems,threadHeaders} from './followups.mjs';
-import {discoveryRun} from './discovery-server.mjs';
+
 import {companyKey} from './pipeline.mjs';
 import {providerStatus} from './ai-connections.mjs';
 import {claudeDraft} from './claude-drafts.mjs';
@@ -85,20 +85,9 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
    if(action==='discovery-tick'){
     const key=daily?env.CRON_SECRET:env.QUEUE_WORKER_SECRET;
     if(!key || key.length<32 || !secretMatches(req.headers.authorization,'Bearer '+key))return json(res,401,{error:'Unauthorized.'});
-    if(daily){
-      const cutoff=new Date(now());
-      cutoff.setUTCHours(0,0,0,0);
-      const due=check(await db.from('creative_os_discovery').select('owner_id,market').eq('enabled',true)
-        .lte('retry_after',now().toISOString()).or('checked_at.is.null,checked_at.lt.'+cutoff.toISOString())
-        .order('checked_at',{nullsFirst:true}).limit(4));
-      const [signals,...runs]=await Promise.allSettled([publicFeed(db,true),...due.map(row=>discoveryRun(db,row.owner_id,row.market))]);
-      const failed=runs.filter(run=>run.status==='rejected').length;
-      return json(res,failed?502:200,{completed:runs.length-failed,failed,feeds:signals.value?.available||0});
-    }
-    const job=check(await db.from('creative_os_discovery').select('owner_id,market').eq('enabled',true).lte('retry_after',now().toISOString())
-      .or('checked_at.is.null,checked_at.lt.'+new Date(now().getTime()-86400000).toISOString()).order('checked_at',{nullsFirst:true}).limit(1));
-    if(!job.length)return json(res,200,{state:'idle'});
-    return json(res,200,await discoveryRun(db,job[0].owner_id,job[0].market));
+    if(!daily)return json(res,200,{state:'disabled'});
+    const signals=await publicFeed(db,true);
+    return json(res,200,{completed:0,failed:0,feeds:signals.available||0});
    }
    if(action==='tick'){
     if(!workerAuthorized(req.headers.authorization,env))return json(res,401,{error:'Unauthorized.'});
@@ -211,7 +200,7 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     if(action==='enrich')return json(res,200,{people:await findMarketing(lead,env)});
     return json(res,200,{brief:await researchBrief(db,owner,env,workspace.document,lead,req.body.meeting===true,req.body?.mode)});
    }
-   if(action==='discover') return json(res,200,await discoveryRun(db,owner,req.body?.market,req.body?.enabled));
+   if(action==='discover') return json(res,410,{error:'Company directory retired.'});
    async function history(){
     const rows=check(await db.from('creative_os_outbox').select('id,lead_id,recipient,mailbox,subject,status,attempted_at').eq('owner_id',owner).in('status',['sent','unknown','sending']).order('attempted_at',{ascending:false}).limit(1000));
     if(rows.length>=1000) throw Error('history_limit');
@@ -288,7 +277,7 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     if(!allowedScheduledRecipient(env,message))return json(res,403,{error:'Scheduling is limited to approved internal addresses.'});
    }
    check(await db.rpc('schedule_creative_os_send',{p_owner:owner,p_id:req.body.id,p_at:req.body.at,p_zone:req.body.timezone}));return json(res,200,{scheduled:true,message:'Approved snapshot scheduled. Dispatch also requires an enabled mailbox, an active worker and a fresh inbox check.'});
-  }catch(e){const known=messages[e.message]||({hunter_setup:'Configure HUNTER_API_KEY on the server.',hunter_error:'Check Hunter API access and credits.',website_required:'Save a valid company website first.',discovery_storage:'Apply the discovery migration first.',discovery_failed:'Wikidata is unavailable. Try again later.',discovery_conflict:'Another search completed. Refresh the list.',company_hold:'Outreach paused for this company or contact.',history_limit:'Send history exceeds 999 entries. Sequence review paused to avoid incomplete history.',sequence_changed:'Refresh the sequence before drafting.',inbox_hold:'Gmail found a reply or delivery issue. Review the conversation.',not_configured:'Connect Claude in App bridges.',provider_failed:'Claude could not generate the draft. Check the connection and usage limits.', worker_not_running:'No recent scheduler check was observed. Start or repair the cloud scheduler first.',scheduler_not_configured:'The owner must configure the scheduler before enabling this mailbox.',lead_missing:'Choose a saved lead.',sending_disabled:'Reviewed sending is not enabled.'})[e.message];return json(res,409,{error:known||(action==='draft'&&/^(Add research|Choose a saved|Draft generation needs|Draft generation failed|The draft was|The drafting service)/.test(e.message)?e.message:'This action failed. No automatic resend was started.')});}
+  }catch(e){const known=messages[e.message]||({hunter_setup:'Configure HUNTER_API_KEY on the server.',hunter_error:'Check Hunter API access and credits.',website_required:'Save a valid company website first.',discovery_storage:'Apply the discovery migration first.',discovery_conflict:'Another search completed. Refresh the list.',company_hold:'Outreach paused for this company or contact.',history_limit:'Send history exceeds 999 entries. Sequence review paused to avoid incomplete history.',sequence_changed:'Refresh the sequence before drafting.',inbox_hold:'Gmail found a reply or delivery issue. Review the conversation.',not_configured:'Connect Claude in App bridges.',provider_failed:'Claude could not generate the draft. Check the connection and usage limits.', worker_not_running:'No recent scheduler check was observed. Start or repair the cloud scheduler first.',scheduler_not_configured:'The owner must configure the scheduler before enabling this mailbox.',lead_missing:'Choose a saved lead.',sending_disabled:'Reviewed sending is not enabled.'})[e.message];return json(res,409,{error:known||(action==='draft'&&/^(Add research|Choose a saved|Draft generation needs|Draft generation failed|The draft was|The drafting service)/.test(e.message)?e.message:'This action failed. No automatic resend was started.')});}
  };
 }
 

@@ -196,7 +196,7 @@ Activation smoke test: connect your own provider keys; verify non-generation acc
 
 Apply migrations 202612030001_booking_holds.sql and 202612030002_discovery.sql after the existing workspace, Gmail, sending, queue and provider migrations. Verify in staging before enabling production workers.
 
-- Discover queries Wikidata for public company and headquarters records. EU searches rotate member countries. Review the source and verify each contact before outreach. Up to 200 results per market are retained in the cloud. Local searches last for the current view. No email or phone lookup provider is configured by this feature.
+- Company directory lookup is retired. Use buyer briefs, public posts and hiring boards.
 - For daily discovery, install supabase/setup/discovery_scheduler.sql with the existing Vault app URL and queue worker secret. Opt in per market. The job polls every 15 minutes for one search due after 24 hours. Failed queries back off for an hour. Verify Last search advances before relying on it. To stop, pause the market or unschedule creative-os-discovery.
 - Configure CALENDLY_OWNER_ID with the intended Supabase workspace user UUID and CALENDLY_SIGNING_KEY with the subscription signing secret in server settings. Use one dedicated user-scoped subscription per deployment. Point invitee.created and invitee.canceled at /api/calendly. Verify with a test booking, retry and cancellation. The header counts upcoming bookings and the dashboard refreshes every minute. Exact email matches open contact records. Unmatched bookings need review. Existing bookings require a separate backfill. See https://developer.calendly.com/docs/webhooks/overview.
 - In Knowledge add approved portfolio and booking links. Connect Claude in App bridges. Drafts & schedule uses saved research and up to 15 active entries when Claude is selected. Review every result before approval.
@@ -215,7 +215,7 @@ Set HUNTER_API_KEY on the server for individual, credit-consuming company lookup
 Apply the booking holds migration first. Set CALCOM_OWNER_ID to the workspace owner Supabase user UUID and CALCOM_SIGNING_KEY to a dedicated webhook secret in Vercel, then redeploy. In Cal.com configure the 15min event webhook with the matching secret at https://creative-os-drab-five.vercel.app/api/calcom for booking created, cancelled and rescheduled. Use the default payload. Verify a test booking and cancellation in Overview. The first attendee is matched by email. Rescheduling retires the previous booking when rescheduleUid identifies it.
 
 ### Production daily discovery
-Vercel Cron runs at 03:00 UTC daily using CRON_SECRET on GET /api/queue/discovery-tick. Up to four enabled markets per run. A successful search earlier that UTC day skips the market. Use this instead of the optional Supabase discovery scheduler. Overview refreshes every five minutes. Only EU was enrolled initially. No emails are sent by discovery.
+The daily Vercel discovery tick refreshes public posts only. Old market configurations are ignored.
 
 Production Gmail workers use QUEUE_WORKER_SHA256, the lowercase SHA-256 hex digest of the Vault worker secret. It takes precedence over QUEUE_WORKER_SECRET for tick and reply-tick. Rotate both sides together. Discovery uses a separate Vercel Cron secret. Keep mailboxes paused until consent and sequence approval.
 

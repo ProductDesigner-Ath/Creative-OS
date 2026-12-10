@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import {parseBooking} from '../api/calendly.js';
 import {sequenceRows} from '../lib/sequences.mjs';
-import {discover} from '../lib/discovery.mjs';
+
 import {claudeDraft} from '../lib/claude-drafts.mjs';
 
 test('Calendly validates raw bytes, timestamp and signature',()=>{
@@ -27,14 +27,6 @@ test('follow-up dates use day zero and hold when a colleague replies or books',(
   for(const status of ['Replied','Call booked']){
     assert.equal(sequenceRows([lead,{id:'b',company:'studio  a',status}],history.slice(0,1))[0].state,'Paused');
   }
-});
-
-test('discovery rejects arbitrary market input and groups duplicate source rows',async()=>{
-  await assert.rejects(discover('invalid',0),/invalid_search/);
-  const row={company:{value:'http://www.wikidata.org/entity/Q1'},companyLabel:{value:'Example'},countryLabel:{value:'Austria'},website:{value:'https://example.org'}};
-  const companies=await discover('EU',0,async()=>({ok:true,json:async()=>({results:{bindings:[row,row]}})}));
-  assert.equal(companies.length,1);
-  assert.deepEqual(companies[0].people,[]);
 });
 
 test('Claude includes active knowledge and excludes archived entries',async()=>{
