@@ -3,8 +3,8 @@ const plain=s=>String(s||'').slice(0,6000).replace(/<[^>]*>/g,' ').replace(/&amp
 export async function scanPosts(fetcher=fetch,now=Date.now()){
  const since=Math.floor((now-30*86400000)/1000);
  const feeds=[
-  ...['webdesigner','graphicdesign','motiondesign','designhelp'].map(tag=>['Mastodon','https://mastodon.social/api/v1/timelines/tag/'+tag+'?limit=40']),
-  ...['designer','landing page','animator'].map(q=>['Hacker News','https://hn.algolia.com/api/v1/search_by_date?hitsPerPage=100&numericFilters=created_at_i%3E'+since+'&query='+encodeURIComponent(q)])
+  ...['webdesigner','graphicdesign','motiondesign','designhelp','designbrief','rfp','webdesign'].map(tag=>['Mastodon','https://mastodon.social/api/v1/timelines/tag/'+tag+'?limit=40']),
+  ...['designer','landing page','animator','design partner','design agency','white label design','website redesign','motion designer','branding agency'].map(q=>['Hacker News','https://hn.algolia.com/api/v1/search_by_date?hitsPerPage=100&numericFilters=created_at_i%3E'+since+'&query='+encodeURIComponent(q)])
  ];
  const found=new Map(),failed=[];
  await Promise.all(feeds.map(async([source,url])=>{
@@ -21,7 +21,10 @@ export async function scanPosts(fetcher=fetch,now=Date.now()){
     const date=p.created_at,at=Date.parse(date);
     const match=assess(text,date,now);
     if(!listing||!match.eligible||!(at>=since*1000&&at<=now))continue;
-    found.set(listing,{source,listing,text,date,...match});
+    const channel=/white[- ]label|overflow|subcontract|production partner/i.test(text)?'Agency partnership':
+      /request for proposals?|\brfp\b/i.test(text)?'Proposal request':'Public request';
+    const author=String(hn?p.author||'':p.account?.acct||'').slice(0,100);
+    found.set(listing,{source,listing,text,date,channel,author,...match});
    }
   }catch{failed.push(source);}
  }));

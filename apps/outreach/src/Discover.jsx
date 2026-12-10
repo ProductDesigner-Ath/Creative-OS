@@ -51,7 +51,7 @@ export default function Discover({client,data,commit,initialMarket='EU'}){
   }
   async function add(item){
     const contacts=item.people.length?item.people:[''];
-    const leads=contacts.map(contact=>normalizeLead({...item,contact,role:contact?'CEO (verify)':'',verification:'Unverified',nextAction:'Verify company and decision makers'},crypto.randomUUID()));
+    const leads=contacts.map(contact=>normalizeLead({...item,contact,role:item.deadline||item.source==='Public RFP'?'RFP contact':contact?'CEO (verify)':'',verification:'Unverified',nextAction:item.nextAction||'Verify company and decision makers'},crypto.randomUUID()));
     const merged=mergeLeads(data.leads,leads);
     if(merged.added)await commit({...data,leads:merged.leads},'Added '+item.company+' for research');
   }

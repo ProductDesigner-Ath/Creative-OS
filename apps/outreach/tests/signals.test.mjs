@@ -32,3 +32,17 @@ test('forecast counts one deal per company and portfolio matching ignores archiv
  assert.equal(forecast([lead,lead]).weighted,600);
  assert.equal(rankedNotes([{active:true,text:'Fintech onboarding'},{active:false,text:'Fintech'}],lead).length,1);
 });
+
+import {currentBriefs,researchRecord} from '../lib/briefs.mjs'
+test('proposal deadlines expire and recipients stay outside campaign fields',()=>{
+ const active=currentBriefs(Date.parse('2026-12-10'))
+ assert.equal(active.length,2)
+ assert.equal(currentBriefs(Date.parse('2027-01-04T15:00Z')).length,0)
+ assert.equal(currentBriefs(Date.parse('2026-12-20')).length,1)
+ for(const b of active) assert.equal(researchRecord(b).email,undefined)
+})
+test('distinguishes partnership requests from launches and DIY',()=>{
+ const date=new Date().toISOString()
+ assert.equal(assess('We are seeking a white-label design partner for overflow',date).eligible,true)
+ for(const s of ['Show HN: Demo tool. We need a motion designer','I need to build a website from scratch'])assert.equal(assess(s,date).eligible,false)
+})
