@@ -1,0 +1,144 @@
+// Lead pipeline API: prospect review queue, accepted companies and their contacts.
+// Writes use the server key after verifying the owner's session; browsers have no table access.
+import {randomUUID} from 'node:crypto';
+import {serverDb, json, requireOwner} from './http-server.mjs';
+import {companyKey} from './pipeline.mjs';
+import {toSignals, reviewQueue, leadFor, pickContacts, sourceStats, domainOf, keyOf} from './prospects.mjs';
+
+const check = ({data, error}) => { if (error) throw Error('storage'); return data; };
+const SIGNAL_FIELDS = 'id,kind,platform,url,company,company_key,title,excerpt,service,location,score,reasons,published_at,deadline,first_seen,last_seen';
+const CONTACT_FIELDS = 'id,company_id,name,role,email,email_status,linkedin,source,source_url,confidence,created_at';
+const messages = {
+  storage: 'Lead storage is unavailable. Apply migration 202612110001_lead_pipeline.sql.',
+  hunter_setup: 'Add HUNTER_API_KEY in the server settings to look up contacts.',
+  hunter_error: 'Hunter did not answer. Check the API key and remaining credits.',
+  domain_required: 'Save the company website first.',
+  company_missing: 'Company not found.',
+  invalid: 'Check the details and try again.'
+};
+
+// Stores a cloud scan as signals and records the run. Existing evidence is never deleted.
+export async function recordScan(db, feed, trigger = 'scheduled', now = Date.now()) {
+  const rows = toSignals(feed, now);
+  const at = new Date(now).toISOString();
+  const known = new Set();
+  for (let i = 0; i < rows.length; i += 200) {
+    const urls = rows.slice(i, i + 200).map(r => r.url);
+    for (const r of check(await db.from('creative_os_signals').select('url').in('url', urls)) || []) known.add(r.url);
+  }
+  for (let i = 0; i < rows.length; i += 200)
+    check(await db.from('creative_os_signals').upsert(rows.slice(i, i + 200).map(r => ({...r, last_seen: at})), {onConflict: 'url'}));
+  const sources = {};
+  for (const r of rows) sources[r.kind] = (sources[r.kind] || 0) + 1;
+  const run = feed.history?.[0] || {};
+  const errors = [...(run.errors || []).map(e => e.company + ': ' + e.error), ...(run.failed || []).map(s => s + ' unavailable'),
+    ...(run.tenders === null ? ['Tender directory unavailable'] : [])].slice(0, 100);
+  check(await db.from('creative_os_discovery_runs').insert({started_at: at, trigger, found: rows.length, new_signals: rows.filter(r => !known.has(r.url)).length, sources, errors}));
+  return {found: rows.length, new: rows.filter(r => !known.has(r.url)).length};
+}
+
+export async function hunterSearch(domain, env, fetcher = fetch) {
+  if (!env.HUNTER_API_KEY) throw Error('hunter_setup');
+  const params = new URLSearchParams({domain, type: 'personal', limit: '10'});
+  const response = await fetcher('https://api.hunter.io/v2/domain-search?' + params, {
+    headers: {'X-API-KEY': env.HUNTER_API_KEY}, redirect: 'error', signal: AbortSignal.timeout(20000)
+  });
+  if (!response.ok) throw Error('hunter_error');
+  return pickContacts((await response.json()).data);
+}
+
+async function workspaceKeys(db, owner) {
+  const row = check(await db.from('creative_os_workspaces').select('document').eq('owner_id', owner).maybeSingle());
+  return new Set((row?.document?.leads || []).filter(l => typeof l.company === 'string' && !String(l.id).startsWith('sample-')).map(companyKey));
+}
+
+async function liveSignals(db, keys) {
+  let query = db.from('creative_os_signals').select(SIGNAL_FIELDS).order('last_seen', {ascending: false}).limit(3000);
+  if (keys) query = query.in('company_key', keys);
+  return check(await query) || [];
+}
+
+export function createLeadsHandler({env = process.env, makeDb = serverDb, fetcher = fetch, now = () => Date.now()} = {}) {
+  return async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    let origin;
+    try {
+      origin = new URL(env.APP_URL).origin;
+      if (origin !== env.APP_URL || !env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) throw Error();
+    } catch { return json(res, 503, {error: 'Server setup is incomplete.'}); }
+    const action = req.query?.action;
+    const reads = ['prospects', 'companies', 'sources'], writes = ['review', 'contact', 'find-contacts'];
+    if (![...reads, ...writes].includes(action)) return json(res, 404, {error: 'Not found.'});
+    if (req.method !== (reads.includes(action) ? 'GET' : 'POST')) return json(res, 405, {error: 'Method not allowed.'});
+    if (req.method === 'POST' && req.headers.origin !== origin) return json(res, 403, {error: 'Open this action from Creative OS.'});
+    const db = makeDb(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY);
+    const owner = await requireOwner(req, res, db); if (!owner) return;
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    try {
+      if (action === 'prospects') {
+        const [signals, reviews, known] = await Promise.all([
+          liveSignals(db), db.from('creative_os_prospect_reviews').select('*').eq('owner_id', owner).then(check), workspaceKeys(db, owner)]);
+        const queue = reviewQueue(signals, reviews || [], known, now());
+        const dismissed = (reviews || []).filter(r => r.decision === 'dismissed').sort((a, b) => b.decided_at.localeCompare(a.decided_at)).slice(0, 100)
+          .map(r => ({companyKey: r.company_key, company: signals.find(s => s.company_key === r.company_key)?.company || r.company_key, reason: r.reason, decidedAt: r.decided_at}));
+        const runs = check(await db.from('creative_os_discovery_runs').select('*').order('started_at', {ascending: false}).limit(30));
+        return json(res, 200, {queue: queue.slice(0, 200), total: queue.length, dismissed, runs});
+      }
+      if (action === 'sources') {
+        const [signals, reviews] = await Promise.all([liveSignals(db), db.from('creative_os_prospect_reviews').select('company_key,decision').eq('owner_id', owner).then(check)]);
+        return json(res, 200, {sources: sourceStats(signals, reviews || [])});
+      }
+      if (action === 'companies') {
+        const companies = check(await db.from('creative_os_companies').select('*').eq('owner_id', owner).order('updated_at', {ascending: false}).limit(500)) || [];
+        const contacts = companies.length ? check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).in('company_id', companies.map(c => c.id))) || [] : [];
+        return json(res, 200, {companies: companies.map(c => ({...c, contacts: contacts.filter(p => p.company_id === c.id)}))});
+      }
+      if (action === 'review') {
+        const key = keyOf(body.companyKey);
+        if (!key || !['accepted', 'dismissed', 'snoozed'].includes(body.decision)) return json(res, 400, {error: messages.invalid});
+        if (body.decision !== 'accepted') {
+          const days = Math.max(1, Math.min(90, Number(body.days) || 14));
+          check(await db.from('creative_os_prospect_reviews').upsert({owner_id: owner, company_key: key, decision: body.decision,
+            reason: String(body.reason || '').slice(0, 300), decided_at: new Date(now()).toISOString(),
+            snoozed_until: body.decision === 'snoozed' ? new Date(now() + days * 86400000).toISOString() : null}, {onConflict: 'owner_id,company_key'}));
+          return json(res, 200, {companyKey: key, decision: body.decision});
+        }
+        const signals = await liveSignals(db, [key]);
+        if (!signals.length) return json(res, 404, {error: messages.company_missing});
+        const domain = domainOf(body.website || '');
+        const id = check(await db.rpc('accept_creative_os_prospect', {p_owner: owner, p_key: key, p_name: signals[0].company, p_domain: domain, p_source: 'Discover'}));
+        if (domain) check(await db.from('creative_os_companies').update({domain, updated_at: new Date(now()).toISOString()}).eq('id', id).eq('owner_id', owner).eq('domain', ''));
+        const company = check(await db.from('creative_os_companies').select('*').eq('id', id).eq('owner_id', owner).single());
+        const contacts = check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', id)) || [];
+        return json(res, 200, {company: {...company, contacts}, lead: leadFor(company, signals, contacts, randomUUID())});
+      }
+      const company = check(await db.from('creative_os_companies').select('*').eq('id', String(body.companyId || '')).eq('owner_id', owner).maybeSingle());
+      if (!company) return json(res, 404, {error: messages.company_missing});
+      if (action === 'find-contacts') {
+        const domain = domainOf(body.website || '') || company.domain;
+        if (!domain) return json(res, 400, {error: messages.domain_required});
+        if (domain !== company.domain) check(await db.from('creative_os_companies').update({domain, updated_at: new Date(now()).toISOString()}).eq('id', company.id).eq('owner_id', owner));
+        const found = await hunterSearch(domain, env, fetcher);
+        if (found.length) check(await db.from('creative_os_contacts').upsert(found.map(c => ({...c, owner_id: owner, company_id: company.id})), {onConflict: 'owner_id,email', ignoreDuplicates: true}));
+        const contacts = check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', company.id)) || [];
+        return json(res, 200, {found: found.length, contacts});
+      }
+      if (action === 'contact') {
+        const email = String(body.email || '').trim().toLowerCase() || null;
+        const linkedin = String(body.linkedin || '').trim();
+        const row = {owner_id: owner, company_id: company.id, name: String(body.name || '').trim().slice(0, 200), role: String(body.role || '').trim().slice(0, 200),
+          email, linkedin, source: 'manual', email_status: 'unverified'};
+        if ((email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) || (linkedin && !/^https:\/\//.test(linkedin)) || (!row.name && !email))
+          return json(res, 400, {error: messages.invalid});
+        const {data: saved, error} = await db.from('creative_os_contacts').insert(row).select(CONTACT_FIELDS).single();
+        if (error?.code === '23505') return json(res, 409, {error: 'This email is already saved as a contact.'});
+        if (error) throw Error('storage');
+        return json(res, 200, {contact: saved});
+      }
+    } catch (e) {
+      const known = messages[e.message];
+      if (!known) console.error('leads_error', action, e.message);
+      return json(res, e.message === 'hunter_setup' || e.message === 'storage' ? 503 : e.message === 'hunter_error' ? 502 : 500, {error: known || 'Something went wrong. Try again.'});
+    }
+  };
+}

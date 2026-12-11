@@ -11,6 +11,7 @@ import {providerStatus} from './ai-connections.mjs';
 import {claudeDraft} from './claude-drafts.mjs';
 import {companyHold,sequenceRows} from './sequences.mjs';
 import {serverDb,json,requireOwner} from './http-server.mjs';
+import {recordScan} from './leads-server.mjs';
 import {OAuth2Client} from 'google-auth-library';
 import {timingSafeEqual,createHash} from 'node:crypto';
 import {MAILBOXES,settings,unseal} from './gmail-server.mjs';
@@ -87,7 +88,9 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     if(!key || key.length<32 || !secretMatches(req.headers.authorization,'Bearer '+key))return json(res,401,{error:'Unauthorized.'});
     if(!daily)return json(res,200,{state:'disabled'});
     const signals=await publicFeed(db,true,true);
-    return json(res,200,{completed:0,failed:0,feeds:signals.available||0,run:signals.history?.[0]});
+    let stored=null;
+    if(signals.fresh){try{stored=await recordScan(db,signals.fresh);}catch(e){console.error('signal_storage',e.message);}}
+    return json(res,200,{completed:0,failed:0,feeds:signals.available||0,run:signals.history?.[0],stored});
    }
    if(action==='tick'){
     if(!workerAuthorized(req.headers.authorization,env))return json(res,401,{error:'Unauthorized.'});

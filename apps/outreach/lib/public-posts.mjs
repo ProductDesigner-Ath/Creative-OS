@@ -57,7 +57,8 @@ export async function cloudScan(previous={},get=fetch){
  const jobs=boards.companies.flat().map(({publishedEmailsForReview,...row})=>row)
  const run={at,boards:boards.boards-boards.errors.length,errors:boards.errors,posts:social.posts.length,
    searches:social.available,failed:social.failed,jobs:jobs.length,tenders:tenders?.length??null}
- return {...social,posts:mergeScan(previous.posts||[],social.posts,'listing',at,300),
+ const fresh={posts:social.posts,jobs,tenders:tenders||[],history:[run]}
+ return {fresh,...social,posts:mergeScan(previous.posts||[],social.posts,'listing',at,300),
    jobs:mergeScan(previous.jobs||[],jobs,'source',at),
    tenders:mergeScan(previous.tenders||[],tenders||[],'url',at),
    history:[run,...(previous.history||[])].slice(0,180)}
@@ -73,7 +74,8 @@ export async function publicFeed(db,force=false,scheduled=false){
  const feed=scheduled?await cloudScan(previous):await scanPosts()
  if(!scheduled)return {...previous,...feed,posts:mergeScan(previous.posts||[],feed.posts,'listing',new Date().toISOString(),300),scanned:new Date().toISOString()}
  const scanned=new Date().toISOString();
- const saved=await table.upsert({id:true,feed,scanned_at:scanned});
+ const {fresh,...stored}=feed;
+ const saved=await table.upsert({id:true,feed:stored,scanned_at:scanned});
  if(saved.error)throw Error('discovery_storage');
- return {...feed,scanned};
+ return {...stored,fresh,scanned};
 }

@@ -774,3 +774,21 @@ Deployed tracked outreach files from 1b84ce9 directly to Creative OS production 
 ## 2026-12-10 — Reconcile production dashboard
 
 Signed-in audit found five briefs missing from production Lead Desk. Added all five and verified persistence on reload. Overview and expanded hiring list agreed at 118 links. Research log used a static 119-item snapshot. Switched to retained cloud data and handled empty scans. Build and 84 tests passed. Production rollout via tracked outreach archive. Only manually triggered history observed so far. No outreach or AE changes.
+
+## 2026-12-11 — Lead pipeline backend: prospect review queue, companies and contacts
+
+Branch `claude/project-thread-7gnccv` = `main` + `codex/lead-generation` (merged cleanly) + this work. Requested by Ath: strengthen the lead area, remove loose pieces, keep PM and invoicing for later. UI/UX redesign happens in a separate thread; this step is backend plus minimal navigation cleanup.
+
+Changes
+- Migration `202612110001_lead_pipeline.sql` adds five server-only tables: `creative_os_signals` (every hiring post, public request and tender, unique by URL, first and last seen), `creative_os_discovery_runs` (run log with per-source counts and errors), `creative_os_prospect_reviews` (accept, dismiss or snooze per company), `creative_os_companies` and `creative_os_contacts` (several contacts per company, lowercase unique email per owner, trigger keeps contacts on the owner's own companies). `accept_creative_os_prospect` records the decision and creates or reuses the company in one call.
+- The twice-daily discovery job now also stores fresh scan items as signals and logs a run. Re-runs update `last_seen` only, so the first sighting and older evidence are never lost. The previous feed cache is still written so the current Discover screen keeps working until the UI thread moves to the new API.
+- New `/api/leads/{prospects,sources,companies,review,contact,find-contacts}`. Reads are GET, writes are same-origin POST; every call verifies the signed-in owner. The prospect queue groups live signals by company, ranks direct requests above tenders above hiring signals, hides companies already in Lead desk, accepted, snoozed, or dismissed (new evidence after a dismissal resurfaces the company), and drops postings not seen for three days. Hiring signals are capped at 50/100 and labelled "Hiring signal only" (DISCOVERY.md: never infer purchasing intent from jobs).
+- Accepting returns a Lead desk record (stage New, email stage Researching, evidence with dated source links) for the browser to save; nothing is approved or sent.
+- Hunter domain search now keeps up to five decision makers (founder, CEO, heads, directors, design, brand, marketing, product), skips generic and invalid addresses, maps verification to verified/risky/unverified and saves them as contacts. Needs `HUNTER_API_KEY` from an account Ath owns.
+- Removed loose pieces: Processes & systems page, its modal and header button; the unused Gmail setup popup. Studio and Projects are hidden from the rail until project management work starts (code kept). App bridges moved into the lead menu as "Connections" so AI keys stay reachable.
+
+Tests: 9 new tests in `apps/outreach/tests/leads.test.mjs` (signal normalisation, queue ranking and hiding rules, contact picking, lead creation, source stats, Hunter failures, endpoint auth/origin/method, SQL roles and constraints in PGlite, scan recording). Outreach 85 + discovery 8 + root 51 pass. Production build passes (existing chunk-size warning). Local render check: Overview, Lead desk, Connections and Discover load with no page errors.
+
+Not done / limits: migration not yet applied to Supabase; nothing deployed. Discover still reads the old feed cache; switching it to `/api/leads/prospects` is UI work. Leads themselves still live in the workspace document; moving opportunities into tables is a later step once the new Lead desk UI exists. Tags and Knowledge pages are unchanged pending the UI thread. No After Effects state touched. No emails sent.
+
+Next: apply the migration, merge, watch the next 08:00/20:00 IST runs fill `creative_os_signals`, then wire the Discover review queue in the UI thread.
