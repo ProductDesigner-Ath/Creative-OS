@@ -5,3 +5,5 @@ Since 11 Dec 2026, lead work goes through pull requests to main that Ath reviews
 Run in the cloud near 08:00 and 20:00 India time without the Mac or browser. Show source links, eligibility, submission instructions, multiple verified professional contacts where available, countdowns, rejected results and run history. Do not infer purchasing intent from jobs. Keep unreviewed results separate from outreach. Preserve prior evidence on failure. Test live sources and dashboard, document limitations and verify activation before claiming success.
 
 Prospects live in `creative_os_signals` and wait in the review queue (`/api/leads/prospects`) until accepted, dismissed or snoozed. Only accepted companies reach Lead desk. Contacts are stored per company with provenance and verification status.
+
+Sources also include funding rounds (news feeds and SEC Form D), the HN freelancer thread and government tenders (UK, EU, US). Each prospect is tagged Project or Subscription. Funding and hiring are research signals, never proof of purchasing intent.

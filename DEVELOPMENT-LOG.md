@@ -792,3 +792,18 @@ Tests: 9 new tests in `apps/outreach/tests/leads.test.mjs` (signal normalisation
 Not done / limits: migration not yet applied to Supabase; nothing deployed. Discover still reads the old feed cache; switching it to `/api/leads/prospects` is UI work. Leads themselves still live in the workspace document; moving opportunities into tables is a later step once the new Lead desk UI exists. Tags and Knowledge pages are unchanged pending the UI thread. No After Effects state touched. No emails sent.
 
 Next: apply the migration, merge, watch the next 08:00/20:00 IST runs fill `creative_os_signals`, then wire the Discover review queue in the UI thread.
+
+## 2026-12-11 — new lead sources and the Project or Subscription track
+
+Builds on the lead pipeline step. Ath chose new sources before automation.
+
+- Funding signals (`apps/outreach/lib/funding.mjs`): TechCrunch venture, EU-Startups and Wamda feeds (software rounds from the last 45 days, Seed to Series B ranked highest) and SEC Form D filings (tech issuers only; funds, pooled vehicles and amendments skipped; up to five named officers or directors kept). Form D runs only when `SEC_CONTACT_EMAIL` is set, because SEC asks automated clients to identify themselves. A funding round is a reason to research, never proof of need.
+- One-time project requests: new public search terms (pitch deck, rebrand, Webflow, Framer, UX audit, logo, app redesign), new service patterns, and the monthly HN "Freelancer? Seeking freelancer?" thread (top-level Seeking freelancer posts only). Contract job postings now become Project prospects, capped at 65, above full-time hiring signals (capped at 50).
+- Government tenders (`apps/outreach/lib/public-tenders.mjs`): UK Contracts Finder, EU TED (design CPV codes) and US SAM.gov (design NAICS codes, only when `SAM_API_KEY` is set). Only notices with an open deadline and a source link are kept.
+- Offer track: every signal, prospect and lead carries `offer` = project or subscription. Requests and tenders are projects unless the post asks for ongoing, retainer, monthly or embedded work. Funding and full-time hiring are subscription. A won Project lead shows "Offer the design subscription" in Needs attention until its tag is changed. CSV import and export carry the tag.
+- Accepting a Form D prospect files its named officers as contacts (no email, source "SEC Form D").
+- Migration `202612110002_lead_sources.sql`: adds the `funding` kind, `offer` and `people` columns; marks existing requests and tenders as projects.
+
+Tests: `tests/sources.test.mjs` (6 fixture tests for feeds, Form D, tenders, the HN thread and the SEC contact rule) and one new leads test plus migration checks. Outreach and discovery 100 pass, root 51 pass, build passes.
+
+Not done / limits: not deployed and the migration is not applied. Real feeds were checked by hand for format only; live counts will show after the first scheduled run. Reddit is left out because its terms block automated reading. Nothing is sent automatically.

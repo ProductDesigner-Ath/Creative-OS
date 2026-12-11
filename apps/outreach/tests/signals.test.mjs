@@ -15,7 +15,7 @@ test('partial source outage deduplicates posts and excludes private material',as
  const p={visibility:'public',created_at:new Date().toISOString(),content:'Looking for a brand designer',url:'https://example.org/status/1'};
  const r=await scanPosts(async u=>({ok:u.includes('mastodon'),json:async()=>[p,{...p,visibility:'private',url:p.url+'2'}]}));
  assert.equal(r.posts.length,1);
- assert.deepEqual(r.failed,['Hacker News']);
+ assert.deepEqual(r.failed,['Hacker News','HN freelancer thread']);
 });
 test('negative and automatic replies take precedence',()=>{
  assert.equal(classifyReply('Not interested'),'Declined');

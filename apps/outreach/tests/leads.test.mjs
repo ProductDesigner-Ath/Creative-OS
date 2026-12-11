@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {readFile} from 'node:fs/promises';
-import {toSignals, reviewQueue, pickContacts, leadFor, sourceStats, domainOf, HIRING_CAP} from '../lib/prospects.mjs';
+import {toSignals, reviewQueue, pickContacts, leadFor, sourceStats, domainOf, HIRING_CAP, CONTRACT_CAP} from '../lib/prospects.mjs';
 import {createLeadsHandler, hunterSearch} from '../lib/leads-server.mjs';
 
 const now = Date.parse('2026-12-11T12:00:00Z');
@@ -24,7 +24,11 @@ test('scan items become signals; hiring stays a capped research signal and ineli
   const rows = toSignals(feed, now);
   assert.equal(rows.length, 5);
   const hiring = rows.filter(r => r.kind === 'hiring');
-  assert(hiring.every(r => r.score <= HIRING_CAP && r.reasons.startsWith('Hiring signal only')));
+  const contract = hiring.find(r => r.url.endsWith('/acme/1'));
+  assert.equal(contract.offer, 'project');
+  assert(contract.score <= CONTRACT_CAP && contract.reasons.startsWith('Contract role'));
+  assert(hiring.filter(r => r !== contract).every(r => r.score <= HIRING_CAP && r.offer === 'subscription' && r.reasons.startsWith('Hiring signal only')));
+  assert.equal(rows.find(r => r.kind === 'request').offer, 'project');
   assert.equal(rows.find(r => r.kind === 'hiring' && r.company === 'Acme').platform, 'Lever');
   assert.equal(rows.find(r => r.kind === 'tender').deadline, '2026-12-30');
   assert.equal(rows.find(r => r.kind === 'request').company_key, 'founder1 (hacker news)');
@@ -39,7 +43,7 @@ test('review queue ranks direct requests first and hides handled, stale and snoo
   const acme = queue.find(q => q.companyKey === 'acme');
   assert.equal(acme.signals.length, 2);
   assert.match(acme.why, /2 creative roles open \+5/);
-  assert(acme.score <= HIRING_CAP + 10);
+  assert(acme.score <= CONTRACT_CAP + 10);
 
   queue = reviewQueue(signals, [{company_key: 'acme', decision: 'dismissed', decided_at: new Date(now).toISOString()}], new Set(['city of example']), now);
   assert(!queue.some(q => q.companyKey === 'acme' || q.companyKey === 'city of example'));
@@ -67,13 +71,13 @@ test('contact picks keep decision makers, skip generic and invalid addresses, an
 });
 
 test('accepted hiring companies become research leads with evidence, never approved outreach', () => {
-  const signals = toSignals(feed, now).filter(s => s.company === 'Acme');
+  const signals = toSignals(feed, now).filter(s => s.company === 'Acme' && s.offer === 'subscription');
   const lead = leadFor({id: 'c1', name: 'Acme', domain: 'acme.com'}, signals, [], 'lead-1');
   assert.equal(lead.status, 'New');
   assert.equal(lead.emailStage, 'Researching');
   assert.equal(lead.nextAction, 'Find decision makers');
   assert.match(lead.notes, /Hiring signal only/);
-  assert.match(lead.notes, /jobs\.lever\.co\/acme\/1/);
+  assert.match(lead.notes, /jobs\.lever\.co\/acme\/2/);
   assert.equal(lead.website, 'https://acme.com');
   assert(lead.score <= HIRING_CAP);
   const withContact = leadFor({id: 'c1', name: 'Acme', domain: ''}, signals, [{name: 'Ana', email: 'ana@acme.com', email_status: 'verified'}], 'lead-2');
@@ -118,6 +122,11 @@ test('SQL keeps lead tables server-only, accepts idempotently and ties contacts 
   try {
     await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$; insert into auth.users values ('${owner}'),('${other}');`);
     await db.exec(await readFile(new URL('../../../supabase/migrations/202612110001_lead_pipeline.sql', import.meta.url), 'utf8'));
+    await db.exec(`insert into public.creative_os_signals(kind,platform,url,company,company_key) values ('tender','TED','https://ted.example/1','Lyon','lyon')`);
+    await db.exec(await readFile(new URL('../../../supabase/migrations/202612110002_lead_sources.sql', import.meta.url), 'utf8'));
+    assert.equal((await db.query(`select offer from public.creative_os_signals where url='https://ted.example/1'`)).rows[0].offer, 'project', 'existing tenders become projects');
+    await db.exec(`insert into public.creative_os_signals(kind,platform,url,company,company_key,people) values ('funding','SEC Form D','https://sec.example/1','Nimbus','nimbus','[{"name":"Jo Park","role":"CEO"}]')`);
+    await assert.rejects(db.exec(`insert into public.creative_os_signals(kind,platform,url,company,company_key,offer) values ('funding','X','https://x.example/2','N','n','retainer')`), /check/);
     const first = (await db.query(`select public.accept_creative_os_prospect('${owner}','acme','Acme','acme.com','Discover') id`)).rows[0].id;
     const again = (await db.query(`select public.accept_creative_os_prospect('${owner}','acme','Acme','','Discover') id`)).rows[0].id;
     assert.equal(first, again);
@@ -157,4 +166,38 @@ test('recording a scan upserts fresh signals, counts new ones and logs source er
   const run = calls.find(c => c[1] === 'insert')[2];
   assert.deepEqual(run.errors, ['Stripe: HTTP 500', 'Mastodon unavailable']);
   assert.deepEqual(run.sources, {request: 1, hiring: 3, tender: 1});
+});
+
+test('funding and government tenders become signals with an offer track; projects that are won suggest the subscription', async () => {
+  const {attentionReason} = await import('../lib/pipeline.mjs');
+  const rows = toSignals({
+    funding: [{platform: 'SEC Form D', url: 'https://www.sec.gov/Archives/edgar/data/1/000/x-index.htm', company: 'Nimbus Labs', title: 'Form D: $4,000,000 sold',
+      excerpt: 'Austin, TX', service: '', location: 'USA', score: 70, reasons: 'New Form D +40', published_at: '2026-12-09T00:00:00Z', deadline: null,
+      people: [{name: 'Jo Park', role: 'Executive Officer'}, {name: '', role: 'x'}]}],
+    governmentTenders: [
+      {company: 'Leeds City Council', title: 'Website redesign', due: '2026-12-28', url: 'https://www.contractsfinder.service.gov.uk/notice/1', region: 'UK', platform: 'Contracts Finder', value: '£40,000', excerpt: ''},
+      {company: 'Ville de Lyon', title: 'Identité visuelle', due: null, url: 'https://ted.europa.eu/en/notice/-/detail/2', region: 'EU · FRA', platform: 'EU TED', value: '', excerpt: ''}],
+    posts: [{eligible: true, source: 'Hacker News', listing: 'https://news.ycombinator.com/item?id=9', author: 'cto9', channel: 'Freelance request', text: 'Seeking a fractional design partner, ongoing monthly work', service: 'Product design', score: 80, why: 'Direct request', date: '2026-12-10T00:00:00Z'}]
+  }, now);
+  const funding = rows.find(r => r.kind === 'funding');
+  assert.equal(funding.offer, 'subscription');
+  assert.deepEqual(funding.people, [{name: 'Jo Park', role: 'Executive Officer'}]);
+  const tenders = rows.filter(r => r.kind === 'tender');
+  assert.equal(tenders.length, 2);
+  assert(tenders.every(t => t.offer === 'project'));
+  assert.equal(tenders.find(t => t.platform === 'EU TED').score, 60);
+  assert.match(tenders[0].reasons, /^UK government/);
+  assert.equal(rows.find(r => r.kind === 'request').offer, 'subscription', 'ongoing work is a subscription request');
+
+  const at = new Date(now - 3600000).toISOString();
+  const queue = reviewQueue(rows.map((r, i) => ({...r, id: 'f' + i, first_seen: at, last_seen: at})), [], new Set(), now);
+  assert.deepEqual(queue.map(q => q.kind), ['request', 'funding', 'tender', 'tender']);
+  const lead = leadFor({id: 'c2', name: 'Nimbus Labs', domain: ''}, [funding], [], 'lead-3');
+  assert.equal(lead.offer, 'subscription');
+  assert.match(lead.source, /^Funding signal · SEC Form D/);
+  assert.match(lead.notes, /Funding signal: check their current design setup/);
+  assert.equal(leadFor({id: 'c3', name: 'Leeds City Council', domain: ''}, [tenders[0]], [], 'l4').offer, 'project');
+
+  assert.equal(attentionReason({status: 'Won', offer: 'project'}), 'Offer the design subscription');
+  assert.equal(attentionReason({status: 'Won', offer: 'subscription'}), '');
 });

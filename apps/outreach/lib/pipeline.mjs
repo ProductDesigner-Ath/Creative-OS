@@ -11,6 +11,7 @@ export function companies(leads) {
 }
 
 export function attentionReason(lead) {
+  if (lead.status === 'Won' && lead.offer === 'project') return 'Offer the design subscription';
   if (['Won','Skipped','Lost'].includes(lead.status) || lead.emailStage === 'Unsubscribed') return '';
   if (lead.status === 'Call booked') return lead.meetingAt ? '' : 'Add meeting time';
   if (lead.emailStage === 'Bounced') return 'Review bounced email';

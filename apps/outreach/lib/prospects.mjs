@@ -4,6 +4,8 @@
 import {postUrl} from './signals.mjs';
 
 export const HIRING_CAP = 50;
+export const CONTRACT_CAP = 65;
+const ONGOING = /\b(ongoing|retainer|long[- ]term|monthly|design partner|fractional|embedded|full design team|design team)\b/i;
 const DAY = 86400000;
 const clip = (value, n) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 export const keyOf = name => clip(name, 200).toLowerCase();
@@ -23,11 +25,14 @@ function hiringScore(job, now) {
   if (age >= 0 && age < 14 * DAY) reasons.push([10, 'Posted in the last two weeks']);
   if (/remote|global|worldwide|anywhere/i.test(job.location)) reasons.push([5, 'Remote friendly']);
   if (job.priority === 'Check restrictions') reasons.push([-15, 'Location or eligibility limits']);
-  const score = Math.max(0, Math.min(HIRING_CAP, reasons.reduce((n, [p]) => n + p, 0)));
-  return {score, reasons: ['Hiring signal only', ...reasons.map(([p, l]) => l + ' ' + (p > 0 ? '+' : '') + p)].join(' · ')};
+  const contract = job.priority === 'Review first';
+  const score = Math.max(0, Math.min(contract ? CONTRACT_CAP : HIRING_CAP, reasons.reduce((n, [p]) => n + p, 0)));
+  return {score, offer: contract ? 'project' : 'subscription',
+    reasons: [contract ? 'Contract role' : 'Hiring signal only', ...reasons.map(([p, l]) => l + ' ' + (p > 0 ? '+' : '') + p)].join(' · ')};
 }
 
 function tenderScore(tender, now) {
+  if (!tender.due) return {score: 60, reasons: 'Public request for proposals · No deadline listed'};
   const days = Math.floor((Date.parse(tender.due) - now) / DAY);
   if (!(days >= 0)) return {score: 0, reasons: 'Deadline passed'};
   return {score: days < 3 ? 55 : 70, reasons: 'Public request for proposals · ' + (days < 3 ? 'Under 3 days left' : days + ' days left')};
@@ -43,27 +48,37 @@ export function toSignals(feed, now = Date.now()) {
     rows.set(url, {...row, url, company, company_key: keyOf(company),
       title: clip(row.title, 500), excerpt: clip(row.excerpt, 2000), service: clip(row.service, 80),
       location: clip(row.location, 200), reasons: clip(row.reasons, 500),
-      score: Math.max(0, Math.min(100, Math.round(Number(row.score) || 0)))});
+      score: Math.max(0, Math.min(100, Math.round(Number(row.score) || 0))),
+      offer: row.offer === 'subscription' ? 'subscription' : 'project',
+      people: (row.people || []).slice(0, 5).map(p => ({name: clip(p.name, 200), role: clip(p.role, 200)})).filter(p => p.name)});
   };
   for (const post of feed.posts || []) {
     if (!post.eligible) continue;
     add({kind: 'request', platform: clip(post.source, 60) || 'Public post', url: post.listing,
       company: post.author ? post.author + ' (' + post.source + ')' : post.source, title: post.channel,
       excerpt: post.text, service: post.service, score: post.score, reasons: post.why,
-      published_at: post.date || null, deadline: null, location: ''});
+      published_at: post.date || null, deadline: null, location: '',
+      offer: post.channel === 'Agency partnership' || ONGOING.test(post.text) ? 'subscription' : 'project'});
   }
   for (const job of feed.jobs || []) {
-    const {score, reasons} = hiringScore(job, now);
+    const {score, reasons, offer} = hiringScore(job, now);
     add({kind: 'hiring', platform: platformOf(job.source), url: job.source, company: job.company,
-      title: job.title, excerpt: '', service: '', location: job.location, score, reasons,
+      title: job.title, excerpt: '', service: '', location: job.location, score, reasons, offer,
       published_at: job.published || null, deadline: null});
   }
   for (const tender of feed.tenders || []) {
     const {score, reasons} = tenderScore(tender, now);
     add({kind: 'tender', platform: 'Public tender', url: tender.url, company: tender.company,
       title: tender.title, excerpt: '', service: 'Web design', location: '', score, reasons,
-      published_at: null, deadline: tender.due});
+      published_at: null, deadline: tender.due, offer: 'project'});
   }
+  for (const tender of feed.governmentTenders || []) {
+    const {score, reasons} = tenderScore(tender, now);
+    add({kind: 'tender', platform: tender.platform, url: tender.url, company: tender.company, title: tender.title,
+      excerpt: [tender.value, tender.excerpt].filter(Boolean).join(' · '), service: '', location: tender.region,
+      score, reasons: tender.region + ' government · ' + reasons, published_at: null, deadline: tender.due, offer: 'project'});
+  }
+  for (const item of feed.funding || []) add({...item, kind: 'funding', offer: 'subscription'});
   return [...rows.values()];
 }
 
@@ -77,12 +92,14 @@ export function platformOf(url) {
 
 // A signal is live while its source still lists it (hiring) or before its deadline (tender).
 export function isLive(signal, now = Date.now()) {
-  if (signal.kind === 'tender') return !signal.deadline || Date.parse(signal.deadline) + DAY > now;
+  if (signal.kind === 'tender') return signal.deadline ? Date.parse(signal.deadline) + DAY > now : now - Date.parse(signal.first_seen) < 30 * DAY;
   if (signal.kind === 'hiring') return now - Date.parse(signal.last_seen) < 3 * DAY;
+  if (signal.kind === 'funding') return now - Date.parse(signal.published_at || signal.first_seen) < 45 * DAY;
   return now - Date.parse(signal.published_at || signal.first_seen) < 30 * DAY;
 }
 
-const kindRank = {request: 3, tender: 2, hiring: 1};
+const kindRank = {request: 4, funding: 3, tender: 2, hiring: 1};
+const capOf = s => s.kind === 'hiring' ? (s.offer === 'project' ? CONTRACT_CAP : HIRING_CAP) : 100;
 
 // Groups live signals by company and hides companies already handled.
 // reviews: rows of creative_os_prospect_reviews; known: Set of company keys already in Lead desk.
@@ -103,13 +120,15 @@ export function reviewQueue(signals, reviews = [], known = new Set(), now = Date
     const top = items[0];
     const roles = items.filter(s => s.kind === 'hiring').length;
     const bonus = roles > 1 ? Math.min(15, (roles - 1) * 5) : 0;
-    const score = Math.min(top.kind === 'hiring' ? HIRING_CAP + 10 : 100, top.score + bonus);
+    const funded = items.some(s => s.kind === 'funding');
+    const score = Math.min(top.kind === 'hiring' ? capOf(top) + 10 : 100, top.score + bonus + (funded && top.kind !== 'funding' ? 10 : 0));
     return {companyKey: key, company: top.company, kind: top.kind, score,
-      why: [top.reasons, bonus ? roles + ' creative roles open +' + bonus : ''].filter(Boolean).join(' · '),
+      offer: items.some(s => s.offer === 'project' && s.kind !== 'hiring') ? 'project' : top.offer || 'subscription',
+      why: [top.reasons, bonus ? roles + ' creative roles open +' + bonus : '', funded && top.kind !== 'funding' ? 'Recently funded +10' : ''].filter(Boolean).join(' · '),
       deadline: items.find(s => s.deadline)?.deadline || null,
       firstSeen: items.map(s => s.first_seen).sort()[0],
-      signals: items.map(({id, kind, platform, url, title, excerpt, service, location, score, reasons, published_at, deadline, first_seen, last_seen}) =>
-        ({id, kind, platform, url, title, excerpt, service, location, score, reasons, published_at, deadline, first_seen, last_seen}))};
+      signals: items.map(({id, kind, platform, url, title, excerpt, service, location, score, reasons, offer, people, published_at, deadline, first_seen, last_seen}) =>
+        ({id, kind, platform, url, title, excerpt, service, location, score, reasons, offer, people, published_at, deadline, first_seen, last_seen}))};
   }).sort((a, b) => kindRank[b.kind] - kindRank[a.kind] || b.score - a.score || String(b.firstSeen).localeCompare(String(a.firstSeen)));
 }
 
@@ -123,12 +142,14 @@ export function leadFor(company, signals, contacts, id) {
     id, companyId: company.id, company: company.name, contact: person?.name || '', role: person?.role || '',
     email: person?.email || '', linkedin: person?.linkedin || '', website: company.domain ? 'https://' + company.domain : '',
     verification: person ? (person.email_status === 'verified' ? 'Verified' : 'Unverified') : '',
-    source: top ? ({request: 'Public request', tender: 'Public tender', hiring: 'Hiring signal'})[top.kind] + ' · ' + top.platform : 'Manual',
+    source: top ? ({request: 'Public request', tender: 'Public tender', hiring: 'Hiring signal', funding: 'Funding signal'})[top.kind] + ' · ' + top.platform : 'Manual',
+    offer: signals.some(s => s.offer === 'project' && s.kind !== 'hiring') || top?.offer === 'project' ? 'project' : 'subscription',
     listing: top?.url || '', opportunity: top?.title || '', market: top?.service || 'Unsorted',
-    score: top?.kind === 'hiring' ? Math.min(HIRING_CAP, top.score) : (top?.score || 0),
+    score: top ? Math.min(capOf(top), top.score) : 0,
     status: 'New', emailStage: 'Researching',
     nextAction: person?.email ? 'Review evidence and draft first email' : 'Find decision makers',
-    notes: ['Accepted from Discover.', top?.kind === 'hiring' ? 'Hiring signal only: confirm they would use an external partner before outreach.' : '', ...evidence].filter(Boolean).join('\n'),
+    notes: ['Accepted from Discover.', top?.kind === 'hiring' && top.offer !== 'project' ? 'Hiring signal only: confirm they would use an external partner before outreach.' : '',
+      top?.kind === 'funding' ? 'Funding signal: check their current design setup before outreach.' : '', ...evidence].filter(Boolean).join('\n'),
     due: top?.deadline || '', tags: [], subject: '', body: '', raw: {}
   };
 }

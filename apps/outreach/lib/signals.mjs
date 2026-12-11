@@ -2,8 +2,10 @@ const services=[
  ['Design partnership',/\b(?:design (?:partner|agency|studio|team)|creative (?:partner|agency|studio)|white[- ]label design|design overflow)\b/i],
  ['Motion design',/\b(motion design\w*|animator[s]?|animation studio|animated explainer|explainer|3d artist|product video)\b/i],
  ['Brand identity',/\b(brand(ing| identity| designer)?|logo|rebrand\w*|packaging|graphic designer)\b/i],
- ['Product design',/\b(ui|ux|product design\w*|interface|figma|app design\w*)\b/i],
- ['Web design',/\b(web design\w*|website redesign|website|landing page|webflow|framer|web developer)\b/i]
+ ['Product design',/\b(ui|ux|ux audit|product design\w*|interface|figma|app (?:re)?design\w*)\b/i],
+ ['Web design',/\b(web design\w*|website redesign|website revamp|website|landing page|webflow|framer|web developer)\b/i],
+ ['Presentation design',/\b(pitch deck|investor deck|sales deck|presentation design)\b/i],
+ ['Design',/\b(designers?|design help|design work)\b/i]
 ];
 export function assess(text,date,now=Date.now()){
  const service=services.find(([,pattern])=>pattern.test(text))?.[0];

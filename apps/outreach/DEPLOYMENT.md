@@ -230,3 +230,10 @@ Fit points are 30 for service, 35 for a nearby request, 20 for freshness and 15 
 3. After the next scheduled run (about 08:00 or 20:00 IST), check `creative_os_discovery_runs` for a new row and `creative_os_signals` for rows. Then call `GET /api/leads/prospects` while signed in.
 
 Endpoints (all require the signed-in owner; POST must come from the app origin): `GET prospects` (review queue, dismissed list, last 30 runs), `GET sources` (signals, companies, accepted and dismissed per platform), `GET companies` (accepted companies with contacts), `POST review` `{companyKey, decision: accepted|dismissed|snoozed, reason?, days?, website?}`, `POST contact` `{companyId, name, role, email, linkedin}`, `POST find-contacts` `{companyId, website?}`.
+
+## Lead sources and offer track — 11 December 2026
+
+1. Apply `supabase/migrations/202612110002_lead_sources.sql` after `202612110001_lead_pipeline.sql` and before deploying this code.
+2. Set `SEC_CONTACT_EMAIL` (Production) to a monitored address you own. SEC requires automated clients to send a contact address; without it, Form D is skipped and the run lists "SEC Form D (set SEC_CONTACT_EMAIL)".
+3. Optional: set `SAM_API_KEY` (Production) from a free SAM.gov account to add US federal tenders. Without it, SAM.gov is skipped and listed in the run errors.
+4. Funding news feeds, UK Contracts Finder, EU TED and the HN freelancer thread need no keys.

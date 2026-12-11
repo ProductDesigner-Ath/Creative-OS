@@ -6,7 +6,7 @@ import {companyKey} from './pipeline.mjs';
 import {toSignals, reviewQueue, leadFor, pickContacts, sourceStats, domainOf, keyOf} from './prospects.mjs';
 
 const check = ({data, error}) => { if (error) throw Error('storage'); return data; };
-const SIGNAL_FIELDS = 'id,kind,platform,url,company,company_key,title,excerpt,service,location,score,reasons,published_at,deadline,first_seen,last_seen';
+const SIGNAL_FIELDS = 'id,kind,platform,url,company,company_key,title,excerpt,service,location,score,reasons,offer,people,published_at,deadline,first_seen,last_seen';
 const CONTACT_FIELDS = 'id,company_id,name,role,email,email_status,linkedin,source,source_url,confidence,created_at';
 const messages = {
   storage: 'Lead storage is unavailable. Apply migration 202612110001_lead_pipeline.sql.',
@@ -109,7 +109,15 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
         const id = check(await db.rpc('accept_creative_os_prospect', {p_owner: owner, p_key: key, p_name: signals[0].company, p_domain: domain, p_source: 'Discover'}));
         if (domain) check(await db.from('creative_os_companies').update({domain, updated_at: new Date(now()).toISOString()}).eq('id', id).eq('owner_id', owner).eq('domain', ''));
         const company = check(await db.from('creative_os_companies').select('*').eq('id', id).eq('owner_id', owner).single());
-        const contacts = check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', id)) || [];
+        let contacts = check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', id)) || [];
+        const have = new Set(contacts.map(c => String(c.name).toLowerCase()));
+        const filed = signals.flatMap(s => (s.people || []).map(p => ({...p, url: s.url})))
+          .filter(p => p.name && !have.has(p.name.toLowerCase()) && have.add(p.name.toLowerCase()));
+        if (filed.length) {
+          check(await db.from('creative_os_contacts').insert(filed.slice(0, 5).map(p => ({owner_id: owner, company_id: id, name: p.name, role: p.role || '',
+            email: null, linkedin: '', source: 'SEC Form D', source_url: p.url, email_status: 'unverified'}))));
+          contacts = check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', id)) || [];
+        }
         return json(res, 200, {company: {...company, contacts}, lead: leadFor(company, signals, contacts, randomUUID())});
       }
       const company = check(await db.from('creative_os_companies').select('*').eq('id', String(body.companyId || '')).eq('owner_id', owner).maybeSingle());
