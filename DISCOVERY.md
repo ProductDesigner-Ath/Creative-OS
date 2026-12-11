@@ -7,3 +7,5 @@ Run in the cloud near 08:00 and 20:00 India time without the Mac or browser. Sho
 Prospects live in `creative_os_signals` and wait in the review queue (`/api/leads/prospects`) until accepted, dismissed or snoozed. Only accepted companies reach Lead desk. Contacts are stored per company with provenance and verification status.
 
 Sources also include funding rounds (news feeds and SEC Form D), the HN freelancer thread and government tenders (UK, EU, US). Each prospect is tagged Project or Subscription. Funding and hiring are research signals, never proof of purchasing intent.
+
+Never delete existing leads. New work adds tables and columns only; leads already in the workspace stay as they are (Ath, 11 December 2026).
