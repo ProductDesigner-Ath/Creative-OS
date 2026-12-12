@@ -2,19 +2,16 @@ import {rankedNotes} from './signals.mjs';
 import {resolveConnection} from './ai-connections.mjs';
 import {respondClaude} from './assistant-server.mjs';
 import {companyKey} from './pipeline.mjs';
+import {hunterDomainSearch,hunterKeys} from './hunter.mjs';
 
 export async function findMarketing(lead,env,fetcher=fetch){
-  if(!env.HUNTER_API_KEY)throw Error('hunter_setup');
+  if(!hunterKeys(env).length)throw Error('hunter_setup');
   let domain;
   try {domain=new URL(/^https?:\/\//i.test(lead.website)?lead.website:'https://'+lead.website).hostname.replace(/^www\./,'');}
   catch {throw Error('website_required');}
   if(!domain.includes('.'))throw Error('website_required');
   const params=new URLSearchParams({domain,department:'marketing',type:'personal',limit:'10'});
-  const response=await fetcher('https://api.hunter.io/v2/domain-search?'+params,{
-    headers:{'X-API-KEY':env.HUNTER_API_KEY},redirect:'error',signal:AbortSignal.timeout(20000)
-  });
-  if(!response.ok)throw Error('hunter_error');
-  const {data}=await response.json();
+  const data=await hunterDomainSearch(params,env,fetcher);
   return data.emails.filter(item=>item.department==='marketing' && item.value && item.first_name &&
     item.verification?.status!=='invalid' && (item.decision_maker===true || /director|chief|head|vp\b|vice president|CMO/i.test(item.position||'')))
     .sort((a,b)=>Number(!!b.decision_maker)-Number(!!a.decision_maker)||b.confidence-a.confidence)

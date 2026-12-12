@@ -38,7 +38,7 @@ export default function PublicRequests({client,data,commit}){
   if(seen.has(listing))return setError('This post is already in Lead desk.');
   const lead=normalizeLead({company:values.company,location:values.location,contact:values.contact,listing,source:new URL(listing).hostname,
    whatTheyWant:draft.text,whatWeOffer:match.service||'',score:match.score,verification:'Unverified',
-   notes:[draft.date,match.why,listing].filter(Boolean).join(' · '),nextAction:'Confirm the request is open and check preferred contact method'},crypto.randomUUID());
+   notes:[draft.channel,draft.author,draft.date,match.why,listing].filter(Boolean).join(' · '),nextAction:'Confirm the request is open and check preferred contact method'},crypto.randomUUID());
   const merged=mergeLeads(data.leads,[lead]);
   if(!merged.added)return setError('This contact already exists. Review the existing record.');
   setBusy(true);
@@ -50,13 +50,13 @@ export default function PublicRequests({client,data,commit}){
    {client&&<Button disabled={busy||!!draft} variant="outline" onClick={refresh}>Refresh posts</Button>}
   </div>
   <div className="pipe-form">
-   <small>{client?'Mastodon and Hacker News · Global · Last 30 days · Refreshes daily, cached for 15 minutes':'Sign in for the daily public feed. Search and save links here.'}</small>
+   <small>{client?'Mastodon and Hacker News · Global · Last 30 days · Cloud scans twice daily':'Sign in for the cloud public feed. Search and save links here.'}</small>
    {feed?.scanned&&<small>Last checked {new Date(feed.scanned).toLocaleString()}</small>}
    {!!feed?.failed.length&&<Feedback tone="warning">Some searches failed on {feed.failed.join(', ')}. Results may be incomplete.</Feedback>}
    {feed&&!posts.length&&<small>No new matching requests. Try a direct platform search below.</small>}
    {!draft&&posts.slice(0,limit).map(p=><div className="pipe-form" key={p.listing}>
-    <strong>{p.service} · {p.score}/100</strong><small>{p.why}</small>
-    <p>{p.text.slice(0,240)}</p><div className="pipe-controls"><a href={p.listing} target="_blank" rel="noreferrer">{p.source} · {new Date(p.date).toLocaleDateString()} ↗</a>
+    <strong>{p.channel || 'Public request'} · {p.service} · {p.score}/100</strong><small>{p.why}</small>
+    <small>{p.author && 'Posted by '+p.author+' · '}Verify buyer role on the original post</small><p>{p.text.slice(0,240)}</p><div className="pipe-controls"><a href={p.listing} target="_blank" rel="noreferrer">{p.source} · {new Date(p.date).toLocaleDateString()} ↗</a>
     <Button variant="outline" onClick={()=>setDraft(p)}>Review</Button></div>
    </div>)}
    {!draft&&posts.length>limit&&<Button variant="ghost" onClick={()=>setLimit(limit+5)}>Show more</Button>}

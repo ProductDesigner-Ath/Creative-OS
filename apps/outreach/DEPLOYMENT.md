@@ -196,7 +196,7 @@ Activation smoke test: connect your own provider keys; verify non-generation acc
 
 Apply migrations 202612030001_booking_holds.sql and 202612030002_discovery.sql after the existing workspace, Gmail, sending, queue and provider migrations. Verify in staging before enabling production workers.
 
-- Discover queries Wikidata for public company and headquarters records. EU searches rotate member countries. Review the source and verify each contact before outreach. Up to 200 results per market are retained in the cloud. Local searches last for the current view. No email or phone lookup provider is configured by this feature.
+- Company directory lookup is retired. Use buyer briefs, public posts and hiring boards.
 - For daily discovery, install supabase/setup/discovery_scheduler.sql with the existing Vault app URL and queue worker secret. Opt in per market. The job polls every 15 minutes for one search due after 24 hours. Failed queries back off for an hour. Verify Last search advances before relying on it. To stop, pause the market or unschedule creative-os-discovery.
 - Configure CALENDLY_OWNER_ID with the intended Supabase workspace user UUID and CALENDLY_SIGNING_KEY with the subscription signing secret in server settings. Use one dedicated user-scoped subscription per deployment. Point invitee.created and invitee.canceled at /api/calendly. Verify with a test booking, retry and cancellation. The header counts upcoming bookings and the dashboard refreshes every minute. Exact email matches open contact records. Unmatched bookings need review. Existing bookings require a separate backfill. See https://developer.calendly.com/docs/webhooks/overview.
 - In Knowledge add approved portfolio and booking links. Connect Claude in App bridges. Drafts & schedule uses saved research and up to 15 active entries when Claude is selected. Review every result before approval.
@@ -215,10 +215,31 @@ Set HUNTER_API_KEY on the server for individual, credit-consuming company lookup
 Apply the booking holds migration first. Set CALCOM_OWNER_ID to the workspace owner Supabase user UUID and CALCOM_SIGNING_KEY to a dedicated webhook secret in Vercel, then redeploy. In Cal.com configure the 15min event webhook with the matching secret at https://creative-os-drab-five.vercel.app/api/calcom for booking created, cancelled and rescheduled. Use the default payload. Verify a test booking and cancellation in Overview. The first attendee is matched by email. Rescheduling retires the previous booking when rescheduleUid identifies it.
 
 ### Production daily discovery
-Vercel Cron runs at 03:00 UTC daily using CRON_SECRET on GET /api/queue/discovery-tick. Up to four enabled markets per run. A successful search earlier that UTC day skips the market. Use this instead of the optional Supabase discovery scheduler. Overview refreshes every five minutes. Only EU was enrolled initially. No emails are sent by discovery.
+The daily Vercel discovery tick refreshes public posts only. Old market configurations are ignored.
 
 Production Gmail workers use QUEUE_WORKER_SHA256, the lowercase SHA-256 hex digest of the Vault worker secret. It takes precedence over QUEUE_WORKER_SECRET for tick and reply-tick. Rotate both sides together. Discovery uses a separate Vercel Cron secret. Keep mailboxes paused until consent and sequence approval.
 
 ### Public requests and sales tools — 5 December 2026
 Apply 202612050001_public_requests.sql before deploying. The daily discovery job refreshes one service-only cache of public Mastodon and Hacker News excerpts. The signed-in Discover page can refresh after 15 minutes. No saved searches, contact data or workspace records go into that cache. Review the source before saving. LinkedIn, X, Reddit and Bluesky searches open on-platform. Save up to 20 query shortcuts and import public excerpts manually. No paid data subscription is required.
 Fit points are 30 for service, 35 for a nearby request, 20 for freshness and 15 for commercial language. They estimate relevance only. Claude uses saved research, including supplied competitor evidence and matching active Knowledge entries. Drafts require review. Reply classification uses rules on the latest matching Gmail snippet in a tracked thread with read permission. It never lifts a hold. Domain checks report SPF and DMARC presence only. Forecasts use illustrative stage weights. Outcome comparisons use groups with at least ten contacts and do not change targeting automatically.
+
+## Lead pipeline: prospect queue, companies and contacts — 11 December 2026
+
+1. Apply `supabase/migrations/202612110001_lead_pipeline.sql` in the existing Supabase project after all earlier migrations. It only creates new server-only tables and one function; existing data is untouched. Apply it **before** deploying this code, otherwise the discovery job logs `signal_storage` and the new endpoints answer "Lead storage is unavailable".
+2. Optional: set `HUNTER_API_KEY` (Production only) from a Hunter account you own. Without it, contact lookup reports that the key is missing; everything else works.
+3. After the next scheduled run (about 08:00 or 20:00 IST), check `creative_os_discovery_runs` for a new row and `creative_os_signals` for rows. Then call `GET /api/leads/prospects` while signed in.
+
+Endpoints (all require the signed-in owner; POST must come from the app origin): `GET prospects` (review queue, dismissed list, last 30 runs), `GET sources` (signals, companies, accepted and dismissed per platform), `GET companies` (accepted companies with contacts), `POST review` `{companyKey, decision: accepted|dismissed|snoozed, reason?, days?, website?}`, `POST contact` `{companyId, name, role, email, linkedin}`, `POST find-contacts` `{companyId, website?}`.
+
+## Lead sources and offer track — 11 December 2026
+
+1. Apply `supabase/migrations/202612110002_lead_sources.sql` after `202612110001_lead_pipeline.sql` and before deploying this code.
+2. Set `SEC_CONTACT_EMAIL` (Production) to a monitored address you own. SEC requires automated clients to send a contact address; without it, Form D is skipped and the run lists "SEC Form D (set SEC_CONTACT_EMAIL)".
+3. Optional: set `SAM_API_KEY` (Production) from a free SAM.gov account to add US federal tenders. Without it, SAM.gov is skipped and listed in the run errors.
+4. Funding news feeds, UK Contracts Finder, EU TED and the HN freelancer thread need no keys.
+
+## Automation up to the send — 12 December 2026
+
+No new environment variables or migrations. Automatic drafts on accept use the Claude connection saved in Connections (and `HUNTER_API_KEY` for contact lookup). Without them, accepting still works and returns warnings that say what is missing. Sending still requires review and approval of each email.
+
+Optional: `HUNTER_API_KEY_2` (Production) adds a second Hunter key from an account you own. It is used only when the first key is rejected or out of credits (HTTP 401, 402, 403 or 429).

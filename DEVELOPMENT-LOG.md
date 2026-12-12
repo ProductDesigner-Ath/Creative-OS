@@ -738,3 +738,88 @@ Added reviewed day 3/7/15 Gmail thread scheduling, reply polling, Hunter contact
 2026-12-05 — Consolidated five API authentication paths and two booking handlers. Malformed OAuth cookies could throw when character and byte lengths differed. Validate hex before constant-time comparison. Generated the assistant installer from source migrations, verified identical bytes, and pinned the UI download to the previous SQL snapshot. Regenerate and refresh that link if the schema changes. 51 root and 61 outreach tests passed, production build passed, npm production audit clean. No AE changes. Verify deployed request rejection before relying on release.
 
 2026-12-05 — Added reviewed public requests, saved social searches, fit scoring, portfolio ranking, evidence-based Claude audits and proposals, reply suggestions, domain checks and deal estimates. Applied and verified restricted cache. Public scan reached seven feeds but found no qualifying posts after filtering job roundups. Local scoring UI verified. 117 tests and build passed. No AE changes or emails. Live Claude, Gmail consent and scheduled feed delivery remain to verify.
+
+## 2026-12-10 — Lead generation branch, first collector
+
+Existing company lookup lacked a dedicated multi-board hiring scan. Added local Ashby and Greenhouse collection, source grouping and email candidates for review. Reproduction and scope in services/discovery/README.md. Sandbox network blocked the first scan. Approved network run returned 30 listings from four boards and one distinct email candidate. Three fixture tests passed. No deployment, scheduler, database writes, outreach or AE changes. Next expand source coverage and validate contact relevance.
+
+## 2026-12-10 — Lever and restricted discovery runner
+
+Added public Lever pagination using documented fields and no third-party packages. See services/discovery/README.md for review and reproduction. Initial restricted run denied snapshot rename. Granted read access to runs alongside write access. Five fixture tests passed and five boards responded with 30 matching listings total, zero from Spotify. Branch only, no deployment, Gmail or AE changes. Next validate more Lever boards and expand discovery.
+
+## 2026-12-10 — Expanded market test and Discover integration
+
+Initial expanded scan hit ten 404s from invalid board identifiers. Removed invalid entries, added location review after hybrid contracts ranked too highly and flagged Velir's application constraint. Two clean 50-board runs yielded 119 unique posting URLs across 28 companies each. Reproduce via services/discovery/README.md. Dated public snapshot in Discover with manual research intake. All 79 tests passed and Vite built with a chunk size warning. Server rendering confirmed count, source and existing company state despite sandbox blocking Vite's optional WebSocket. All 119 records passed in-memory source and inactive outreach checks. No browser or production database test. No deployment, Gmail or AE changes. Next validate agency eligibility and add direct buyer sources.
+
+## 2026-12-10 — Direct buyer and partnership screening
+
+Call scanPosts in apps/outreach/lib/public-posts.mjs to reproduce the 16 public feed searches. Two launches and a DIY post matched broad wording. Fixed the punctuation boundary after a second run retained both launches. Third run returned zero matches and no source errors. Discover now distinguishes partnership language and public authors from verified buyers. Two manually reviewed procurement briefs include expiry, submission instructions and research-only intake. Published recipients are in notes, not campaign email fields. No automated RFP refresh or decision-maker verification. 81 tests and production build passed with bundle size warning. Branch only, no deployment, browser test, AE changes or email activity. Next automate tender sourcing and validate eligibility.
+
+## 2026-12-10 — Proposal timeline
+
+Discover previously listed static dates without urgency. Added India calendar countdowns, open and closed views, exact cutoff handling and due date handoff. CDCPDA time is unknown, with Pacific day end used for archiving only. Open /?view=discover and save both requests. Verified 8 and 25 days, 119 hiring listings and both saved states after browser reload in local preview. 82 tests passed and build succeeded with chunk size warning. No production deployment, AE changes or outreach. Source refresh for these curated briefs remains manual.
+
+## 2026-12-10 — Discovery views and procurement research
+
+Separated five views to reduce clutter. Run node services/discovery/tenders.mjs then rebuild outreach to refresh the CriticalWP snapshot. Ten notices retrieved, three additional briefs checked on issuer sites. Directory-only matches require human review. The research log is a dated snapshot, not a permanent automatic history. Verified navigation and five local saved leads in browser. Corrected a component filename collision before commit to preserve existing booking and pipeline research. Build passed with size warning, 84 tests passed. Branch preview only, no production, outreach or AE changes. Next add historical storage and additional buyer sources.
+
+## 2026-12-10 — Retired company directory
+
+Removed Wikidata client, company lookup, overview schedules, server access and allowed origin. Legacy market settings are ignored. Daily public posts remain independent. Verified four Discover views and five briefs in local preview, no provider references in build, 83 tests passed. No deployment, existing records deleted or AE changes. Production needs branch rollout.
+
+## 2026-12-10 — Cloud discovery activated
+
+Deployed tracked outreach files from 1b84ce9 directly to Creative OS production without merging main. Vercel confirmed two registered daily schedules at 02:30 and 14:30 UTC. Hobby timing is approximate. Manual morning cron returned HTTP 200 and unauthenticated access returned 401. Combined local live check reached 50 boards, 16 social searches and 10 tender notices. 84 tests passed. Overview and Discover read the server feed. Latest 180 run summaries retained. Unverified notices remain separate from reviewed leads. No outreach or AE changes. Signed-in production rendering and natural scheduled runs still need observation. See DISCOVERY.md for standing scope.
+
+## 2026-12-10 — Reconcile production dashboard
+
+Signed-in audit found five briefs missing from production Lead Desk. Added all five and verified persistence on reload. Overview and expanded hiring list agreed at 118 links. Research log used a static 119-item snapshot. Switched to retained cloud data and handled empty scans. Build and 84 tests passed. Production rollout via tracked outreach archive. Only manually triggered history observed so far. No outreach or AE changes.
+
+## 2026-12-11 — Lead pipeline backend: prospect review queue, companies and contacts
+
+Branch `claude/project-thread-7gnccv` = `main` + `codex/lead-generation` (merged cleanly) + this work. Requested by Ath: strengthen the lead area, remove loose pieces, keep PM and invoicing for later. UI/UX redesign happens in a separate thread; this step is backend plus minimal navigation cleanup.
+
+Changes
+- Migration `202612110001_lead_pipeline.sql` adds five server-only tables: `creative_os_signals` (every hiring post, public request and tender, unique by URL, first and last seen), `creative_os_discovery_runs` (run log with per-source counts and errors), `creative_os_prospect_reviews` (accept, dismiss or snooze per company), `creative_os_companies` and `creative_os_contacts` (several contacts per company, lowercase unique email per owner, trigger keeps contacts on the owner's own companies). `accept_creative_os_prospect` records the decision and creates or reuses the company in one call.
+- The twice-daily discovery job now also stores fresh scan items as signals and logs a run. Re-runs update `last_seen` only, so the first sighting and older evidence are never lost. The previous feed cache is still written so the current Discover screen keeps working until the UI thread moves to the new API.
+- New `/api/leads/{prospects,sources,companies,review,contact,find-contacts}`. Reads are GET, writes are same-origin POST; every call verifies the signed-in owner. The prospect queue groups live signals by company, ranks direct requests above tenders above hiring signals, hides companies already in Lead desk, accepted, snoozed, or dismissed (new evidence after a dismissal resurfaces the company), and drops postings not seen for three days. Hiring signals are capped at 50/100 and labelled "Hiring signal only" (DISCOVERY.md: never infer purchasing intent from jobs).
+- Accepting returns a Lead desk record (stage New, email stage Researching, evidence with dated source links) for the browser to save; nothing is approved or sent.
+- Hunter domain search now keeps up to five decision makers (founder, CEO, heads, directors, design, brand, marketing, product), skips generic and invalid addresses, maps verification to verified/risky/unverified and saves them as contacts. Needs `HUNTER_API_KEY` from an account Ath owns.
+- Removed loose pieces: Processes & systems page, its modal and header button; the unused Gmail setup popup. Studio and Projects are hidden from the rail until project management work starts (code kept). App bridges moved into the lead menu as "Connections" so AI keys stay reachable.
+
+Tests: 9 new tests in `apps/outreach/tests/leads.test.mjs` (signal normalisation, queue ranking and hiding rules, contact picking, lead creation, source stats, Hunter failures, endpoint auth/origin/method, SQL roles and constraints in PGlite, scan recording). Outreach 85 + discovery 8 + root 51 pass. Production build passes (existing chunk-size warning). Local render check: Overview, Lead desk, Connections and Discover load with no page errors.
+
+Not done / limits: migration not yet applied to Supabase; nothing deployed. Discover still reads the old feed cache; switching it to `/api/leads/prospects` is UI work. Leads themselves still live in the workspace document; moving opportunities into tables is a later step once the new Lead desk UI exists. Tags and Knowledge pages are unchanged pending the UI thread. No After Effects state touched. No emails sent.
+
+Next: apply the migration, merge, watch the next 08:00/20:00 IST runs fill `creative_os_signals`, then wire the Discover review queue in the UI thread.
+
+## 2026-12-11 — new lead sources and the Project or Subscription track
+
+Builds on the lead pipeline step. Ath chose new sources before automation.
+
+- Funding signals (`apps/outreach/lib/funding.mjs`): TechCrunch venture, EU-Startups and Wamda feeds (software rounds from the last 45 days, Seed to Series B ranked highest) and SEC Form D filings (tech issuers only; funds, pooled vehicles and amendments skipped; up to five named officers or directors kept). Form D runs only when `SEC_CONTACT_EMAIL` is set, because SEC asks automated clients to identify themselves. A funding round is a reason to research, never proof of need.
+- One-time project requests: new public search terms (pitch deck, rebrand, Webflow, Framer, UX audit, logo, app redesign), new service patterns, and the monthly HN "Freelancer? Seeking freelancer?" thread (top-level Seeking freelancer posts only). Contract job postings now become Project prospects, capped at 65, above full-time hiring signals (capped at 50).
+- Government tenders (`apps/outreach/lib/public-tenders.mjs`): UK Contracts Finder, EU TED (design CPV codes) and US SAM.gov (design NAICS codes, only when `SAM_API_KEY` is set). Only notices with an open deadline and a source link are kept.
+- Offer track: every signal, prospect and lead carries `offer` = project or subscription. Requests and tenders are projects unless the post asks for ongoing, retainer, monthly or embedded work. Funding and full-time hiring are subscription. A won Project lead shows "Offer the design subscription" in Needs attention until its tag is changed. CSV import and export carry the tag.
+- Accepting a Form D prospect files its named officers as contacts (no email, source "SEC Form D").
+- Migration `202612110002_lead_sources.sql`: adds the `funding` kind, `offer` and `people` columns; marks existing requests and tenders as projects.
+
+Tests: `tests/sources.test.mjs` (6 fixture tests for feeds, Form D, tenders, the HN thread and the SEC contact rule) and one new leads test plus migration checks. Outreach and discovery 100 pass, root 51 pass, build passes.
+
+Not done / limits: not deployed and the migration is not applied. Real feeds were checked by hand for format only; live counts will show after the first scheduled run. Reddit is left out because its terms block automated reading. Nothing is sent automatically.
+
+## 2026-12-12 — automation up to the send
+
+Most of the send side already existed: reviewed scheduling in weekday 09:00–17:00 slots, follow-ups on days 3, 7 and 15 that stop on a reply, bounce, booking or unsubscribe, and a fresh Gmail check before every send. This step automates the work between accepting a prospect and approving its first email.
+
+- `apps/outreach/lib/prepare.mjs`: on accept, the server looks up contacts with Hunter when the company has a domain and nobody with an email, picks the best contact (verified decision maker first), guesses the recipient's time zone from the location, and writes a first draft with the owner's Claude connection. The draft direction follows the offer track: projects get "name the need, rough quote after a call"; subscriptions get "embedded design team, monthly", with no prices or savings. Claude flags "Weak fit:" when the evidence does not show a funded software company or a design need.
+- Public requests found on boards (for example the HN freelancer thread) with no email get a proposal to post by hand, never an email.
+- `POST /api/leads/prepare {leadId}` redrafts an open lead; it refuses leads already past the first email.
+- The suggested send slot now follows the recipient's business hours when their time zone is known. The picker still shows the owner's own time.
+- Every prepared email stops at "Ready for review". Approval, scheduling and sending are unchanged and still need the owner.
+
+Tests: `tests/prepare.test.mjs` (6). Outreach and discovery 106 pass, root 51 pass, build passes.
+
+Also: optional `HUNTER_API_KEY_2` is tried only when the first Hunter key is rejected or out of credits (both lookups share `lib/hunter.mjs`).
+
+Not done / limits: drafting needs Claude connected in Connections; without it the lead is prepared without a draft and says so. Time zones are a best guess from location text. Discover's accept button (UI thread) should show the `prepared` warnings returned with the lead. Not deployed.

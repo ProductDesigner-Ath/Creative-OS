@@ -12,3 +12,4 @@
 - Before UI work, read and follow DESIGN.md. Use the committed shadcn/ui primitives, semantic tokens and full-window shell. Record intentional deviations.
 
 - Document each change and resolved incident in GitHub with reproduction steps, cause, fix, verification, deployment status and outstanding limitations. Exclude credentials and private runtime data.
+- For lead generation work read DISCOVERY.md first and preserve its standing requirements.

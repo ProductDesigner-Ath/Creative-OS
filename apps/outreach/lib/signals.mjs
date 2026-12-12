@@ -1,16 +1,19 @@
 const services=[
+ ['Design partnership',/\b(?:design (?:partner|agency|studio|team)|creative (?:partner|agency|studio)|white[- ]label design|design overflow)\b/i],
  ['Motion design',/\b(motion design\w*|animator[s]?|animation studio|animated explainer|explainer|3d artist|product video)\b/i],
  ['Brand identity',/\b(brand(ing| identity| designer)?|logo|rebrand\w*|packaging|graphic designer)\b/i],
- ['Product design',/\b(ui|ux|product design\w*|interface|figma|app design\w*)\b/i],
- ['Web design',/\b(web design\w*|website|landing page|webflow|framer|web developer)\b/i]
+ ['Product design',/\b(ui|ux|ux audit|product design\w*|interface|figma|app (?:re)?design\w*)\b/i],
+ ['Web design',/\b(web design\w*|website redesign|website revamp|website|landing page|webflow|framer|web developer)\b/i],
+ ['Presentation design',/\b(pitch deck|investor deck|sales deck|presentation design)\b/i],
+ ['Design',/\b(designers?|design help|design work)\b/i]
 ];
 export function assess(text,date,now=Date.now()){
  const service=services.find(([,pattern])=>pattern.test(text))?.[0];
  const request=text.split(/[.!?;\n]/).some(sentence=>{
-  const hit=/\b(looking for|seeking|need(?:ing)?|recommend(?:ations)?|hiring|in search of|can anyone suggest|anyone know|iso)\b/i.exec(sentence);
+  const hit=/\b(request for proposals?|invites? proposals?|seeking proposals?|looking for|seeking|need(?:ing)?|recommend(?:ations)?|hiring|in search of|can anyone suggest|anyone know|iso)\b/i.exec(sentence);
   return hit && services.some(([,re])=>re.test(sentence.slice(hit.index,hit.index+80)));
  });
- const excluded=/\b(for hire|open to work|looking for (?:a )?(?:job|work|clients)|not hiring|position filled|no longer looking|unpaid|volunteer|full[ -]time|apply now|job board|jobs|internships?|hiring now|looking for ways|hiring thread|i am a freelancer)\b/i.test(text);
+ const excluded=/\b(show hn|need to (?:build|make|learn)|we (?:provide|offer|specialize)|our services|available for hire|looking for (?:more )?clients|for hire|open to work|looking for (?:a )?(?:job|work|clients)|not hiring|position filled|no longer looking|unpaid|volunteer|full[ -]time|apply now|job board|jobs|internships?|hiring now|looking for ways|hiring thread|i am a freelancer)\b/i.test(text);
  const age=now-Date.parse(date);
  const reasons=[];
  if(service)reasons.push([30,service]);
