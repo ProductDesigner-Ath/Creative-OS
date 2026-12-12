@@ -6,6 +6,7 @@ import {companyKey} from './pipeline.mjs';
 import {toSignals, reviewQueue, leadFor, pickContacts, sourceStats, domainOf, keyOf} from './prospects.mjs';
 import {prepareLead, claudeDrafter} from './prepare.mjs';
 import {hunterDomainSearch, hunterKeys} from './hunter.mjs';
+import {arrangeQueue, runScreening} from './screening.mjs';
 
 const check = ({data, error}) => { if (error) throw Error('storage'); return data; };
 const SIGNAL_FIELDS = 'id,kind,platform,url,company,company_key,title,excerpt,service,location,score,reasons,offer,people,published_at,deadline,first_seen,last_seen';
@@ -43,6 +44,24 @@ export async function hunterSearch(domain, env, fetcher = fetch) {
   return pickContacts(await hunterDomainSearch({domain, type: 'personal', limit: '10'}, env, fetcher));
 }
 
+// Screens are optional: before the migration is applied the queue works unscreened.
+async function ownerScreens(db, owner) {
+  const {data, error} = await db.from('creative_os_prospect_screens').select('*').eq('owner_id', owner);
+  return error ? [] : data || [];
+}
+
+async function ownerQueue(db, owner, now) {
+  const [signals, reviews, known] = await Promise.all([
+    liveSignals(db), db.from('creative_os_prospect_reviews').select('*').eq('owner_id', owner).then(check), workspaceKeys(db, owner)]);
+  return {signals, reviews: reviews || [], queue: reviewQueue(signals, reviews || [], known, now)};
+}
+
+// Pre-screens one owner's review queue with their Claude connection. Used after each scan and on demand.
+export async function screenOwner(db, owner, env, now = Date.now(), deps = {}) {
+  const {queue} = await ownerQueue(db, owner, now);
+  return runScreening({db, owner, env, queue, screens: await ownerScreens(db, owner), now, ...deps});
+}
+
 async function workspaceDoc(db, owner) {
   return check(await db.from('creative_os_workspaces').select('document').eq('owner_id', owner).maybeSingle())?.document || {};
 }
@@ -69,7 +88,7 @@ async function liveSignals(db, keys) {
   return check(await query) || [];
 }
 
-export function createLeadsHandler({env = process.env, makeDb = serverDb, fetcher = fetch, now = () => Date.now(), drafter = claudeDrafter} = {}) {
+export function createLeadsHandler({env = process.env, makeDb = serverDb, fetcher = fetch, now = () => Date.now(), drafter = claudeDrafter, screenDeps = {}} = {}) {
   return async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     let origin;
@@ -78,7 +97,7 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
       if (origin !== env.APP_URL || !env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) throw Error();
     } catch { return json(res, 503, {error: 'Server setup is incomplete.'}); }
     const action = req.query?.action;
-    const reads = ['prospects', 'companies', 'sources'], writes = ['review', 'contact', 'find-contacts', 'prepare'];
+    const reads = ['prospects', 'companies', 'sources'], writes = ['review', 'contact', 'find-contacts', 'prepare', 'screen'];
     if (![...reads, ...writes].includes(action)) return json(res, 404, {error: 'Not found.'});
     if (req.method !== (reads.includes(action) ? 'GET' : 'POST')) return json(res, 405, {error: 'Method not allowed.'});
     if (req.method === 'POST' && req.headers.origin !== origin) return json(res, 403, {error: 'Open this action from Creative OS.'});
@@ -87,13 +106,16 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     try {
       if (action === 'prospects') {
-        const [signals, reviews, known] = await Promise.all([
-          liveSignals(db), db.from('creative_os_prospect_reviews').select('*').eq('owner_id', owner).then(check), workspaceKeys(db, owner)]);
-        const queue = reviewQueue(signals, reviews || [], known, now());
-        const dismissed = (reviews || []).filter(r => r.decision === 'dismissed').sort((a, b) => b.decided_at.localeCompare(a.decided_at)).slice(0, 100)
+        const {signals, reviews, queue: all} = await ownerQueue(db, owner, now());
+        const {picks, queue, screenedOut} = arrangeQueue(all, await ownerScreens(db, owner));
+        const dismissed = reviews.filter(r => r.decision === 'dismissed').sort((a, b) => b.decided_at.localeCompare(a.decided_at)).slice(0, 100)
           .map(r => ({companyKey: r.company_key, company: signals.find(s => s.company_key === r.company_key)?.company || r.company_key, reason: r.reason, decidedAt: r.decided_at}));
         const runs = check(await db.from('creative_os_discovery_runs').select('*').order('started_at', {ascending: false}).limit(30));
-        return json(res, 200, {queue: queue.slice(0, 200), total: queue.length, dismissed, runs});
+        return json(res, 200, {picks, queue: queue.slice(0, 200), total: all.length, screenedOut: screenedOut.slice(0, 100), dismissed, runs});
+      }
+      if (action === 'screen') {
+        try { return json(res, 200, await screenOwner(db, owner, env, now(), screenDeps)); }
+        catch (e) { return json(res, e.message === 'not_configured' ? 503 : 502, {error: e.message === 'not_configured' ? 'Connect Claude in Connections to screen prospects.' : 'Screening did not finish. Try again later.'}); }
       }
       if (action === 'sources') {
         const [signals, reviews] = await Promise.all([liveSignals(db), db.from('creative_os_prospect_reviews').select('company_key,decision').eq('owner_id', owner).then(check)]);

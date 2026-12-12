@@ -243,3 +243,8 @@ Endpoints (all require the signed-in owner; POST must come from the app origin):
 No new environment variables or migrations. Automatic drafts on accept use the Claude connection saved in Connections (and `HUNTER_API_KEY` for contact lookup). Without them, accepting still works and returns warnings that say what is missing. Sending still requires review and approval of each email.
 
 Optional: `HUNTER_API_KEY_2` (Production) adds a second Hunter key from an account you own. It is used only when the first key is rejected or out of credits (HTTP 401, 402, 403 or 429).
+
+## Daily top picks — 12 December 2026
+
+1. Apply `supabase/migrations/202612120001_prospect_screens.sql` after `202612110002_lead_sources.sql`.
+2. Connect Claude in Connections (or set `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL`). Screening then runs after each scheduled scan; `POST /api/leads/screen` runs it on demand.
