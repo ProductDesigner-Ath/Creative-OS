@@ -11,7 +11,7 @@ import {providerStatus} from './ai-connections.mjs';
 import {claudeDraft} from './claude-drafts.mjs';
 import {companyHold,sequenceRows} from './sequences.mjs';
 import {serverDb,json,requireOwner} from './http-server.mjs';
-import {recordScan} from './leads-server.mjs';
+import {recordScan,screenOwner} from './leads-server.mjs';
 import {OAuth2Client} from 'google-auth-library';
 import {timingSafeEqual,createHash} from 'node:crypto';
 import {MAILBOXES,settings,unseal} from './gmail-server.mjs';
@@ -90,7 +90,9 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     const signals=await publicFeed(db,true,true);
     let stored=null;
     if(signals.fresh){try{stored=await recordScan(db,signals.fresh);}catch(e){console.error('signal_storage',e.message);}}
-    return json(res,200,{completed:0,failed:0,feeds:signals.available||0,run:signals.history?.[0],stored});
+    let screened=0;
+    if(stored){try{const owners=check(await db.from('creative_os_workspaces').select('owner_id').limit(25))||[];for(const {owner_id} of owners){try{screened+=(await screenOwner(db,owner_id,env,now().getTime())).screened;}catch(e){if(e.message!=='not_configured')console.error('screening',e.message);}}}catch(e){console.error('screening',e.message);}}
+    return json(res,200,{completed:0,failed:0,feeds:signals.available||0,run:signals.history?.[0],stored,screened});
    }
    if(action==='tick'){
     if(!workerAuthorized(req.headers.authorization,env))return json(res,401,{error:'Unauthorized.'});

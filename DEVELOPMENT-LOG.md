@@ -823,3 +823,16 @@ Tests: `tests/prepare.test.mjs` (6). Outreach and discovery 106 pass, root 51 pa
 Also: optional `HUNTER_API_KEY_2` is tried only when the first Hunter key is rejected or out of credits (both lookups share `lib/hunter.mjs`).
 
 Not done / limits: drafting needs Claude connected in Connections; without it the lead is prepared without a draft and says so. Time zones are a best guess from location text. Discover's accept button (UI thread) should show the `prepared` warnings returned with the lead. Not deployed.
+
+## 2026-12-12 — daily top picks
+
+Ath chose this over learning from results and agency workspaces.
+
+- `apps/outreach/lib/screening.mjs`: after each scheduled scan, Claude (the owner's connection) screens up to 45 new or changed prospects in batches of 15 against the ideal client (funded software startups, Seed to Series B, USA, Middle East, EU, UK) and both offer tracks. Each gets pick, maybe or skip, a 0–100 fit and a one-line reason. A prospect is screened again only when new evidence arrives.
+- `GET /api/leads/prospects` now returns `picks` (up to 10 picks, best fit first), `queue` (maybes and unscreened) and `screenedOut` (skips, with reasons). Skips stay visible and can still be accepted; nothing is dismissed, accepted or contacted automatically.
+- `POST /api/leads/screen` screens on demand.
+- Migration `202612120001_prospect_screens.sql`: one new server-only table. Before it is applied the queue works unscreened.
+
+Tests: `tests/screening.test.mjs` (4) and migration checks. Outreach and discovery 111 pass, root 51 pass, build passes.
+
+Not done / limits: needs Claude connected in Connections; without it the queue is unscreened and the scan logs nothing new. Screening costs one Claude call per 15 prospects. The Discover screen (UI thread) needs to show the picks list and the screened-out list. Not deployed.
