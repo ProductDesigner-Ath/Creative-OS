@@ -237,3 +237,7 @@ Endpoints (all require the signed-in owner; POST must come from the app origin):
 2. Set `SEC_CONTACT_EMAIL` (Production) to a monitored address you own. SEC requires automated clients to send a contact address; without it, Form D is skipped and the run lists "SEC Form D (set SEC_CONTACT_EMAIL)".
 3. Optional: set `SAM_API_KEY` (Production) from a free SAM.gov account to add US federal tenders. Without it, SAM.gov is skipped and listed in the run errors.
 4. Funding news feeds, UK Contracts Finder, EU TED and the HN freelancer thread need no keys.
+
+## Automation up to the send — 12 December 2026
+
+No new environment variables or migrations. Automatic drafts on accept use the Claude connection saved in Connections (and `HUNTER_API_KEY` for contact lookup). Without them, accepting still works and returns warnings that say what is missing. Sending still requires review and approval of each email.

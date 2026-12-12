@@ -807,3 +807,17 @@ Builds on the lead pipeline step. Ath chose new sources before automation.
 Tests: `tests/sources.test.mjs` (6 fixture tests for feeds, Form D, tenders, the HN thread and the SEC contact rule) and one new leads test plus migration checks. Outreach and discovery 100 pass, root 51 pass, build passes.
 
 Not done / limits: not deployed and the migration is not applied. Real feeds were checked by hand for format only; live counts will show after the first scheduled run. Reddit is left out because its terms block automated reading. Nothing is sent automatically.
+
+## 2026-12-12 — automation up to the send
+
+Most of the send side already existed: reviewed scheduling in weekday 09:00–17:00 slots, follow-ups on days 3, 7 and 15 that stop on a reply, bounce, booking or unsubscribe, and a fresh Gmail check before every send. This step automates the work between accepting a prospect and approving its first email.
+
+- `apps/outreach/lib/prepare.mjs`: on accept, the server looks up contacts with Hunter when the company has a domain and nobody with an email, picks the best contact (verified decision maker first), guesses the recipient's time zone from the location, and writes a first draft with the owner's Claude connection. The draft direction follows the offer track: projects get "name the need, rough quote after a call"; subscriptions get "embedded design team, monthly", with no prices or savings. Claude flags "Weak fit:" when the evidence does not show a funded software company or a design need.
+- Public requests found on boards (for example the HN freelancer thread) with no email get a proposal to post by hand, never an email.
+- `POST /api/leads/prepare {leadId}` redrafts an open lead; it refuses leads already past the first email.
+- The suggested send slot now follows the recipient's business hours when their time zone is known. The picker still shows the owner's own time.
+- Every prepared email stops at "Ready for review". Approval, scheduling and sending are unchanged and still need the owner.
+
+Tests: `tests/prepare.test.mjs` (6). Outreach and discovery 106 pass, root 51 pass, build passes.
+
+Not done / limits: drafting needs Claude connected in Connections; without it the lead is prepared without a draft and says so. Time zones are a best guess from location text. Discover's accept button (UI thread) should show the `prepared` warnings returned with the lead. Not deployed.
