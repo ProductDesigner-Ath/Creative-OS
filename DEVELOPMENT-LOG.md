@@ -820,4 +820,6 @@ Most of the send side already existed: reviewed scheduling in weekday 09:00–17
 
 Tests: `tests/prepare.test.mjs` (6). Outreach and discovery 106 pass, root 51 pass, build passes.
 
+Also: optional `HUNTER_API_KEY_2` is tried only when the first Hunter key is rejected or out of credits (both lookups share `lib/hunter.mjs`).
+
 Not done / limits: drafting needs Claude connected in Connections; without it the lead is prepared without a draft and says so. Time zones are a best guess from location text. Discover's accept button (UI thread) should show the `prepared` warnings returned with the lead. Not deployed.

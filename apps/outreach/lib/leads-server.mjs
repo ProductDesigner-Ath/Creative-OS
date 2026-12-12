@@ -5,6 +5,7 @@ import {serverDb, json, requireOwner} from './http-server.mjs';
 import {companyKey} from './pipeline.mjs';
 import {toSignals, reviewQueue, leadFor, pickContacts, sourceStats, domainOf, keyOf} from './prospects.mjs';
 import {prepareLead, claudeDrafter} from './prepare.mjs';
+import {hunterDomainSearch, hunterKeys} from './hunter.mjs';
 
 const check = ({data, error}) => { if (error) throw Error('storage'); return data; };
 const SIGNAL_FIELDS = 'id,kind,platform,url,company,company_key,title,excerpt,service,location,score,reasons,offer,people,published_at,deadline,first_seen,last_seen';
@@ -39,13 +40,7 @@ export async function recordScan(db, feed, trigger = 'scheduled', now = Date.now
 }
 
 export async function hunterSearch(domain, env, fetcher = fetch) {
-  if (!env.HUNTER_API_KEY) throw Error('hunter_setup');
-  const params = new URLSearchParams({domain, type: 'personal', limit: '10'});
-  const response = await fetcher('https://api.hunter.io/v2/domain-search?' + params, {
-    headers: {'X-API-KEY': env.HUNTER_API_KEY}, redirect: 'error', signal: AbortSignal.timeout(20000)
-  });
-  if (!response.ok) throw Error('hunter_error');
-  return pickContacts((await response.json()).data);
+  return pickContacts(await hunterDomainSearch({domain, type: 'personal', limit: '10'}, env, fetcher));
 }
 
 async function workspaceDoc(db, owner) {
@@ -54,7 +49,7 @@ async function workspaceDoc(db, owner) {
 
 // Looks up contacts once when the company has a domain but nobody with an email. Lookup problems become warnings.
 async function ensureContacts(db, owner, company, contacts, env, fetcher) {
-  if (contacts.some(c => c.email) || !company.domain || !env.HUNTER_API_KEY) return {contacts, warnings: []};
+  if (contacts.some(c => c.email) || !company.domain || !hunterKeys(env).length) return {contacts, warnings: []};
   try {
     const found = await hunterSearch(company.domain, env, fetcher);
     if (found.length) check(await db.from('creative_os_contacts').upsert(found.map(c => ({...c, owner_id: owner, company_id: company.id})), {onConflict: 'owner_id,email', ignoreDuplicates: true}));

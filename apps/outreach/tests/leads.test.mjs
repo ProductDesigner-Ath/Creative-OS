@@ -201,3 +201,14 @@ test('funding and government tenders become signals with an offer track; project
   assert.equal(attentionReason({status: 'Won', offer: 'project'}), 'Offer the design subscription');
   assert.equal(attentionReason({status: 'Won', offer: 'subscription'}), '');
 });
+
+test('a second Hunter key is used only when the first is out of credits or rejected', async () => {
+  const seen = [];
+  const get = status => async (url, opts) => { seen.push(opts.headers['X-API-KEY']); return opts.headers['X-API-KEY'] === 'one'
+    ? {ok: false, status} : {ok: true, json: async () => ({data: {domain: 'acme.com', emails: [{value: 'a@acme.com', first_name: 'A', position: 'Founder', type: 'personal', verification: {status: 'valid'}}]}})}; };
+  assert.equal((await hunterSearch('acme.com', {HUNTER_API_KEY: 'one', HUNTER_API_KEY_2: 'two'}, get(429))).length, 1);
+  assert.deepEqual(seen, ['one', 'two']);
+  await assert.rejects(hunterSearch('acme.com', {HUNTER_API_KEY: 'one', HUNTER_API_KEY_2: 'two'}, get(500)), /hunter_error/, 'server errors do not spend the second key');
+  await assert.rejects(hunterSearch('acme.com', {HUNTER_API_KEY: 'one'}, get(429)), /hunter_error/);
+  assert.equal((await hunterSearch('acme.com', {HUNTER_API_KEY_2: 'two'}, get(200))).length, 1);
+});

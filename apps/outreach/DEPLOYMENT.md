@@ -241,3 +241,5 @@ Endpoints (all require the signed-in owner; POST must come from the app origin):
 ## Automation up to the send — 12 December 2026
 
 No new environment variables or migrations. Automatic drafts on accept use the Claude connection saved in Connections (and `HUNTER_API_KEY` for contact lookup). Without them, accepting still works and returns warnings that say what is missing. Sending still requires review and approval of each email.
+
+Optional: `HUNTER_API_KEY_2` (Production) adds a second Hunter key from an account you own. It is used only when the first key is rejected or out of credits (HTTP 401, 402, 403 or 429).
