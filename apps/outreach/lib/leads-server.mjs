@@ -9,6 +9,7 @@ import {hunterDomainSearch, hunterKeys} from './hunter.mjs';
 import {arrangeQueue, runScreening} from './screening.mjs';
 import {checkEmail} from './email-checks.mjs';
 import {readSite} from './site-signals.mjs';
+import {resultsBy, sourceWeights, weeklyReport} from './results.mjs';
 
 const check = ({data, error}) => { if (error) throw Error('storage'); return data; };
 const SIGNAL_FIELDS = 'id,kind,platform,url,company,company_key,title,excerpt,service,location,score,reasons,offer,people,published_at,deadline,first_seen,last_seen';
@@ -52,10 +53,21 @@ async function ownerScreens(db, owner) {
   return error ? [] : data || [];
 }
 
+// Emails sent and replies recorded for this owner. Optional: before sending is set up both are empty.
+async function ownerOutcomes(db, owner) {
+  const [history, holds] = await Promise.all([
+    db.from('creative_os_outbox').select('lead_id,status,attempted_at').eq('owner_id', owner).eq('status', 'sent').limit(5000),
+    db.from('creative_os_reply_holds').select('lead_id').eq('owner_id', owner)]);
+  const sent = history.error ? [] : history.data || [];
+  return {history: sent, sent: new Set(sent.map(h => h.lead_id)), replies: new Set(holds.error ? [] : (holds.data || []).map(h => h.lead_id))};
+}
+
 async function ownerQueue(db, owner, now) {
-  const [signals, reviews, known] = await Promise.all([
-    liveSignals(db), db.from('creative_os_prospect_reviews').select('*').eq('owner_id', owner).then(check), workspaceKeys(db, owner)]);
-  return {signals, reviews: reviews || [], queue: reviewQueue(signals, reviews || [], known, now)};
+  const [signals, reviews, document, outcomes] = await Promise.all([
+    liveSignals(db), db.from('creative_os_prospect_reviews').select('*').eq('owner_id', owner).then(check), workspaceDoc(db, owner), ownerOutcomes(db, owner)]);
+  const leads = (document.leads || []).filter(l => typeof l.company === 'string' && !String(l.id).startsWith('sample-'));
+  const weights = sourceWeights(resultsBy('platform', {leads, signals, reviews: reviews || [], ...outcomes}));
+  return {signals, reviews: reviews || [], leads, outcomes, weights, queue: reviewQueue(signals, reviews || [], new Set(leads.map(companyKey)), now, weights)};
 }
 
 // Pre-screens one owner's review queue with their Claude connection. Used after each scan and on demand.
@@ -85,11 +97,6 @@ async function ensureContacts(db, owner, company, contacts, env, fetcher) {
   } catch (e) { return {contacts, warnings: [messages[e.message] || 'Contact lookup failed.']}; }
 }
 
-async function workspaceKeys(db, owner) {
-  const row = check(await db.from('creative_os_workspaces').select('document').eq('owner_id', owner).maybeSingle());
-  return new Set((row?.document?.leads || []).filter(l => typeof l.company === 'string' && !String(l.id).startsWith('sample-')).map(companyKey));
-}
-
 async function liveSignals(db, keys) {
   let query = db.from('creative_os_signals').select(SIGNAL_FIELDS).order('last_seen', {ascending: false}).limit(3000);
   if (keys) query = query.in('company_key', keys);
@@ -105,7 +112,7 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
       if (origin !== env.APP_URL || !env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) throw Error();
     } catch { return json(res, 503, {error: 'Server setup is incomplete.'}); }
     const action = req.query?.action;
-    const reads = ['prospects', 'companies', 'sources'], writes = ['review', 'contact', 'find-contacts', 'prepare', 'screen'];
+    const reads = ['prospects', 'companies', 'sources', 'results'], writes = ['review', 'contact', 'find-contacts', 'prepare', 'screen'];
     if (![...reads, ...writes].includes(action)) return json(res, 404, {error: 'Not found.'});
     if (req.method !== (reads.includes(action) ? 'GET' : 'POST')) return json(res, 405, {error: 'Method not allowed.'});
     if (req.method === 'POST' && req.headers.origin !== origin) return json(res, 403, {error: 'Open this action from Creative OS.'});
@@ -124,6 +131,12 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
       if (action === 'screen') {
         try { return json(res, 200, await screenOwner(db, owner, env, now(), screenDeps)); }
         catch (e) { return json(res, e.message === 'not_configured' ? 503 : 502, {error: e.message === 'not_configured' ? 'Connect Claude in Connections to screen prospects.' : 'Screening did not finish. Try again later.'}); }
+      }
+      if (action === 'results') {
+        const {signals, reviews, leads, outcomes, weights} = await ownerQueue(db, owner, now());
+        const input = {leads, signals, reviews, ...outcomes};
+        return json(res, 200, {sources: resultsBy('platform', input).map(r => ({...r, rankAdjustment: weights.get(r.key)?.bonus || 0})),
+          offers: resultsBy('offer', input), weekly: weeklyReport({...input, now: now()})});
       }
       if (action === 'sources') {
         const [signals, reviews] = await Promise.all([liveSignals(db), db.from('creative_os_prospect_reviews').select('company_key,decision').eq('owner_id', owner).then(check)]);

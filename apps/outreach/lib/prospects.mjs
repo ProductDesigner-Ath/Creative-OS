@@ -103,7 +103,7 @@ const capOf = s => s.kind === 'hiring' ? (s.offer === 'project' ? CONTRACT_CAP :
 
 // Groups live signals by company and hides companies already handled.
 // reviews: rows of creative_os_prospect_reviews; known: Set of company keys already in Lead desk.
-export function reviewQueue(signals, reviews = [], known = new Set(), now = Date.now()) {
+export function reviewQueue(signals, reviews = [], known = new Set(), now = Date.now(), weights = new Map()) {
   const decided = new Map(reviews.map(r => [r.company_key, r]));
   const groups = new Map();
   for (const s of signals) {
@@ -121,10 +121,11 @@ export function reviewQueue(signals, reviews = [], known = new Set(), now = Date
     const roles = items.filter(s => s.kind === 'hiring').length;
     const bonus = roles > 1 ? Math.min(15, (roles - 1) * 5) : 0;
     const funded = items.some(s => s.kind === 'funding');
-    const score = Math.min(top.kind === 'hiring' ? capOf(top) + 10 : 100, top.score + bonus + (funded && top.kind !== 'funding' ? 10 : 0));
+    const learned = weights.get(top.platform);
+    const score = Math.max(0, Math.min(top.kind === 'hiring' ? capOf(top) + 10 : 100, top.score + bonus + (funded && top.kind !== 'funding' ? 10 : 0) + (learned?.bonus || 0)));
     return {companyKey: key, company: top.company, kind: top.kind, score,
       offer: items.some(s => s.offer === 'project' && s.kind !== 'hiring') ? 'project' : top.offer || 'subscription',
-      why: [top.reasons, bonus ? roles + ' creative roles open +' + bonus : '', funded && top.kind !== 'funding' ? 'Recently funded +10' : ''].filter(Boolean).join(' · '),
+      why: [top.reasons, bonus ? roles + ' creative roles open +' + bonus : '', funded && top.kind !== 'funding' ? 'Recently funded +10' : '', learned?.label || ''].filter(Boolean).join(' · '),
       deadline: items.find(s => s.deadline)?.deadline || null,
       firstSeen: items.map(s => s.first_seen).sort()[0],
       signals: items.map(({id, kind, platform, url, title, excerpt, service, location, score, reasons, offer, people, published_at, deadline, first_seen, last_seen}) =>

@@ -853,3 +853,16 @@ Looked at and not used:
 Also: `vercel.json` includes `data/**` with the API functions so the vendored list ships.
 
 Tests: `tests/open-data.test.mjs` (4) and updated prepare tests. Outreach and discovery 115 pass, root 51 pass, build passes. Not deployed.
+
+## 2026-12-13 — learn from results
+
+Ath chose this over product-launch signals and agency workspaces.
+
+- `apps/outreach/lib/results.mjs`: maps each lead back to its source (the part after " · " in the lead's source) and offer track, and counts prospects found, accepted and dismissed, leads, emailed, replied, meetings, won and lost. Outcomes use the furthest stage reached, the send history and Gmail reply records.
+- Ranking: a source with at least 10 decisions, or 8 emails, gets a score nudge of up to ±15 in the review queue, from how often you accept it and how often it gets replies, compared with all sources (smoothed so small numbers do not swing it). The reason shows in the prospect's "why" line.
+- `GET /api/leads/results`: per-source rows with rates and the current rank adjustment, per-offer rows, and a weekly report (this week against last week: prospects found, accepted, dismissed, emails sent; replies, meetings and wins to date; best replying source).
+- Read-only: nothing is changed, dismissed or contacted.
+
+Tests: `tests/results.test.mjs` (4). Outreach and discovery 119 pass, root 51 pass, build passes.
+
+Not done / limits: replies and wins have no dates in the workspace, so the weekly report gives them as totals to date. Source counts cover signals still held (the most recent 3,000). A results page in the app is UI-thread work. Not deployed.
