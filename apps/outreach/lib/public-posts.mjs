@@ -56,6 +56,7 @@ import {scan,registry} from './boards.mjs'
 import {parse,source} from './tender-source.mjs'
 import {scanFunding} from './funding.mjs'
 import {scanTenders} from './public-tenders.mjs'
+import {scanLaunches} from './launches.mjs'
 
 export function mergeScan(previous, fresh, key, at, limit=1000){
  const rows=new Map(previous.map(r=>[r[key],r]))
@@ -69,21 +70,22 @@ export function mergeScan(previous, fresh, key, at, limit=1000){
 export async function cloudScan(previous={},get=fetch,env=process.env){
  const stop=AbortSignal.timeout(40000)
  const request=(url,opts)=>get(url,{...opts,signal:AbortSignal.any([stop,opts.signal])})
- const [social,boards,tenders,funding,government]=await Promise.all([
+ const [social,boards,tenders,funding,government,launches]=await Promise.all([
    scanPosts(request),scan(registry(),request),
    request(source,{redirect:'error',signal:AbortSignal.timeout(12000)}).then(async r=>{
      if(!r.ok)throw Error('directory')
      return parse(await r.text())
    }).catch(()=>null),
    scanFunding(request,env).catch(()=>({funding:[],failed:['Funding sources']})),
-   scanTenders(request,env).catch(()=>({tenders:[],failed:['Government tenders']}))
+   scanTenders(request,env).catch(()=>({tenders:[],failed:['Government tenders']})),
+   scanLaunches(request)
  ])
  const at=new Date().toISOString()
  const jobs=boards.companies.flat().map(({publishedEmailsForReview,...row})=>row)
  const run={at,boards:boards.boards-boards.errors.length,errors:boards.errors,posts:social.posts.length,
-   searches:social.available,failed:[...social.failed,...funding.failed,...government.failed],jobs:jobs.length,tenders:tenders?.length??null,
-   funding:funding.funding.length,governmentTenders:government.tenders.length}
- const fresh={posts:social.posts,jobs,tenders:tenders||[],funding:funding.funding,governmentTenders:government.tenders,history:[run]}
+   searches:social.available,failed:[...social.failed,...funding.failed,...government.failed,...launches.failed],jobs:jobs.length,tenders:tenders?.length??null,
+   funding:funding.funding.length,governmentTenders:government.tenders.length,launches:launches.launches.length}
+ const fresh={posts:social.posts,jobs,tenders:tenders||[],funding:funding.funding,governmentTenders:government.tenders,launches:launches.launches,history:[run]}
  return {fresh,...social,posts:mergeScan(previous.posts||[],social.posts,'listing',at,300),
    jobs:mergeScan(previous.jobs||[],jobs,'source',at),
    tenders:mergeScan(previous.tenders||[],tenders||[],'url',at),

@@ -5,7 +5,11 @@ import {serverDb, json, requireOwner} from './http-server.mjs';
 import {companyKey} from './pipeline.mjs';
 import {toSignals, reviewQueue, leadFor, pickContacts, sourceStats, domainOf, keyOf} from './prospects.mjs';
 import {prepareLead, claudeDrafter} from './prepare.mjs';
-import {hunterDomainSearch, hunterKeys} from './hunter.mjs';
+import {hunterDomainSearch, hunterKeys, hunterVerify} from './hunter.mjs';
+import {arrangeQueue, runScreening} from './screening.mjs';
+import {checkEmail} from './email-checks.mjs';
+import {readSite} from './site-signals.mjs';
+import {resultsBy, sourceWeights, weeklyReport} from './results.mjs';
 
 const check = ({data, error}) => { if (error) throw Error('storage'); return data; };
 const SIGNAL_FIELDS = 'id,kind,platform,url,company,company_key,title,excerpt,service,location,score,reasons,offer,people,published_at,deadline,first_seen,last_seen';
@@ -43,6 +47,48 @@ export async function hunterSearch(domain, env, fetcher = fetch) {
   return pickContacts(await hunterDomainSearch({domain, type: 'personal', limit: '10'}, env, fetcher));
 }
 
+// Screens are optional: before the migration is applied the queue works unscreened.
+async function ownerScreens(db, owner) {
+  const {data, error} = await db.from('creative_os_prospect_screens').select('*').eq('owner_id', owner);
+  return error ? [] : data || [];
+}
+
+// Emails sent and replies recorded for this owner. Optional: before sending is set up both are empty.
+async function ownerOutcomes(db, owner) {
+  const [history, holds] = await Promise.all([
+    db.from('creative_os_outbox').select('lead_id,status,attempted_at').eq('owner_id', owner).eq('status', 'sent').limit(5000),
+    db.from('creative_os_reply_holds').select('lead_id').eq('owner_id', owner)]);
+  const sent = history.error ? [] : history.data || [];
+  return {history: sent, sent: new Set(sent.map(h => h.lead_id)), replies: new Set(holds.error ? [] : (holds.data || []).map(h => h.lead_id))};
+}
+
+async function ownerQueue(db, owner, now) {
+  const [signals, reviews, document, outcomes] = await Promise.all([
+    liveSignals(db), db.from('creative_os_prospect_reviews').select('*').eq('owner_id', owner).then(check), workspaceDoc(db, owner), ownerOutcomes(db, owner)]);
+  const leads = (document.leads || []).filter(l => typeof l.company === 'string' && !String(l.id).startsWith('sample-'));
+  const weights = sourceWeights(resultsBy('platform', {leads, signals, reviews: reviews || [], ...outcomes}));
+  return {signals, reviews: reviews || [], leads, outcomes, weights, queue: reviewQueue(signals, reviews || [], new Set(leads.map(companyKey)), now, weights)};
+}
+
+// Pre-screens one owner's review queue with their Claude connection. Used after each scan and on demand.
+export async function screenOwner(db, owner, env, now = Date.now(), deps = {}) {
+  const {queue} = await ownerQueue(db, owner, now);
+  return runScreening({db, owner, env, queue, screens: await ownerScreens(db, owner), now, ...deps});
+}
+
+// Adds what the homepage shows to the lead's research notes, once.
+function withSite(lead, found) {
+  if (!found?.notes.length || /^Website: /m.test(lead.notes || '')) return lead;
+  return {...lead, notes: [lead.notes, 'Website: ' + found.notes.join(' · ') + (found.dated ? ' (possible redesign opening)' : '')].filter(Boolean).join('\n')};
+}
+
+// Verifies one stored contact with Hunter and saves the result. Without a Hunter key it does nothing.
+const confirmer = (db, owner, env, fetcher, emailVerifier) => hunterKeys(env).length ? async contact => {
+  const status = await emailVerifier(contact.email, env, fetcher);
+  if (contact.id) check(await db.from('creative_os_contacts').update({email_status: status === 'invalid' ? 'unverified' : status}).eq('id', contact.id).eq('owner_id', owner));
+  return status;
+} : null;
+
 async function workspaceDoc(db, owner) {
   return check(await db.from('creative_os_workspaces').select('document').eq('owner_id', owner).maybeSingle())?.document || {};
 }
@@ -58,18 +104,13 @@ async function ensureContacts(db, owner, company, contacts, env, fetcher) {
   } catch (e) { return {contacts, warnings: [messages[e.message] || 'Contact lookup failed.']}; }
 }
 
-async function workspaceKeys(db, owner) {
-  const row = check(await db.from('creative_os_workspaces').select('document').eq('owner_id', owner).maybeSingle());
-  return new Set((row?.document?.leads || []).filter(l => typeof l.company === 'string' && !String(l.id).startsWith('sample-')).map(companyKey));
-}
-
 async function liveSignals(db, keys) {
   let query = db.from('creative_os_signals').select(SIGNAL_FIELDS).order('last_seen', {ascending: false}).limit(3000);
   if (keys) query = query.in('company_key', keys);
   return check(await query) || [];
 }
 
-export function createLeadsHandler({env = process.env, makeDb = serverDb, fetcher = fetch, now = () => Date.now(), drafter = claudeDrafter} = {}) {
+export function createLeadsHandler({env = process.env, makeDb = serverDb, fetcher = fetch, now = () => Date.now(), drafter = claudeDrafter, screenDeps = {}, verify = checkEmail, site = readSite, emailVerifier = hunterVerify} = {}) {
   return async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     let origin;
@@ -78,7 +119,7 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
       if (origin !== env.APP_URL || !env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) throw Error();
     } catch { return json(res, 503, {error: 'Server setup is incomplete.'}); }
     const action = req.query?.action;
-    const reads = ['prospects', 'companies', 'sources'], writes = ['review', 'contact', 'find-contacts', 'prepare'];
+    const reads = ['prospects', 'companies', 'sources', 'results'], writes = ['review', 'contact', 'find-contacts', 'prepare', 'screen'];
     if (![...reads, ...writes].includes(action)) return json(res, 404, {error: 'Not found.'});
     if (req.method !== (reads.includes(action) ? 'GET' : 'POST')) return json(res, 405, {error: 'Method not allowed.'});
     if (req.method === 'POST' && req.headers.origin !== origin) return json(res, 403, {error: 'Open this action from Creative OS.'});
@@ -87,13 +128,22 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     try {
       if (action === 'prospects') {
-        const [signals, reviews, known] = await Promise.all([
-          liveSignals(db), db.from('creative_os_prospect_reviews').select('*').eq('owner_id', owner).then(check), workspaceKeys(db, owner)]);
-        const queue = reviewQueue(signals, reviews || [], known, now());
-        const dismissed = (reviews || []).filter(r => r.decision === 'dismissed').sort((a, b) => b.decided_at.localeCompare(a.decided_at)).slice(0, 100)
+        const {signals, reviews, queue: all} = await ownerQueue(db, owner, now());
+        const {picks, queue, screenedOut} = arrangeQueue(all, await ownerScreens(db, owner));
+        const dismissed = reviews.filter(r => r.decision === 'dismissed').sort((a, b) => b.decided_at.localeCompare(a.decided_at)).slice(0, 100)
           .map(r => ({companyKey: r.company_key, company: signals.find(s => s.company_key === r.company_key)?.company || r.company_key, reason: r.reason, decidedAt: r.decided_at}));
         const runs = check(await db.from('creative_os_discovery_runs').select('*').order('started_at', {ascending: false}).limit(30));
-        return json(res, 200, {queue: queue.slice(0, 200), total: queue.length, dismissed, runs});
+        return json(res, 200, {picks, queue: queue.slice(0, 200), total: all.length, screenedOut: screenedOut.slice(0, 100), dismissed, runs});
+      }
+      if (action === 'screen') {
+        try { return json(res, 200, await screenOwner(db, owner, env, now(), screenDeps)); }
+        catch (e) { return json(res, e.message === 'not_configured' ? 503 : 502, {error: e.message === 'not_configured' ? 'Connect Claude in Connections to screen prospects.' : 'Screening did not finish. Try again later.'}); }
+      }
+      if (action === 'results') {
+        const {signals, reviews, leads, outcomes, weights} = await ownerQueue(db, owner, now());
+        const input = {leads, signals, reviews, ...outcomes};
+        return json(res, 200, {sources: resultsBy('platform', input).map(r => ({...r, rankAdjustment: weights.get(r.key)?.bonus || 0})),
+          offers: resultsBy('offer', input), weekly: weeklyReport({...input, now: now()})});
       }
       if (action === 'sources') {
         const [signals, reviews] = await Promise.all([liveSignals(db), db.from('creative_os_prospect_reviews').select('company_key,decision').eq('owner_id', owner).then(check)]);
@@ -116,7 +166,9 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
         }
         const signals = await liveSignals(db, [key]);
         if (!signals.length) return json(res, 404, {error: messages.company_missing});
-        const domain = domainOf(body.website || '');
+        // Signals that start with the company's website (the YC directory) fill the domain when none was given.
+        const listed = signals.map(s => /^(https?:\/\/\S+) · /.exec(s.excerpt || '')?.[1]).find(Boolean);
+        const domain = domainOf(body.website || listed || '');
         const id = check(await db.rpc('accept_creative_os_prospect', {p_owner: owner, p_key: key, p_name: signals[0].company, p_domain: domain, p_source: 'Discover'}));
         if (domain) check(await db.from('creative_os_companies').update({domain, updated_at: new Date(now()).toISOString()}).eq('id', id).eq('owner_id', owner).eq('domain', ''));
         const company = check(await db.from('creative_os_companies').select('*').eq('id', id).eq('owner_id', owner).single());
@@ -130,8 +182,9 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
           contacts = check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', id)) || [];
         }
         const looked = await ensureContacts(db, owner, company, contacts, env, fetcher);
-        const prep = await prepareLead({lead: leadFor(company, signals, looked.contacts, randomUUID()), contacts: looked.contacts,
-          document: await workspaceDoc(db, owner), draft: drafter(db, owner, env)});
+        const base = withSite(leadFor(company, signals, looked.contacts, randomUUID()), company.domain ? await site(company.domain, fetcher) : null);
+        const prep = await prepareLead({lead: base, contacts: looked.contacts,
+          document: await workspaceDoc(db, owner), draft: drafter(db, owner, env), verify, confirm: confirmer(db, owner, env, fetcher, emailVerifier)});
         return json(res, 200, {company: {...company, contacts: looked.contacts}, lead: prep.lead,
           prepared: {kind: prep.kind, fit: prep.fit, warnings: [...looked.warnings, ...prep.warnings]}});
       }
@@ -144,7 +197,8 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
         const found = lead.companyId && check(await db.from('creative_os_companies').select('*').eq('id', lead.companyId).eq('owner_id', owner).maybeSingle());
         let looked = {contacts: [], warnings: []};
         if (found) looked = await ensureContacts(db, owner, found, check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', found.id)) || [], env, fetcher);
-        const prep = await prepareLead({lead, contacts: looked.contacts, document, draft: drafter(db, owner, env)});
+        const domain = found?.domain || domainOf(lead.website || '');
+        const prep = await prepareLead({lead: withSite(lead, domain ? await site(domain, fetcher) : null), contacts: looked.contacts, document, draft: drafter(db, owner, env), verify, confirm: confirmer(db, owner, env, fetcher, emailVerifier)});
         return json(res, 200, {lead: prep.lead, prepared: {kind: prep.kind, fit: prep.fit, warnings: [...looked.warnings, ...prep.warnings]}});
       }
       const company = check(await db.from('creative_os_companies').select('*').eq('id', String(body.companyId || '')).eq('owner_id', owner).maybeSingle());
@@ -165,6 +219,11 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
           email, linkedin, source: 'manual', email_status: 'unverified'};
         if ((email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) || (linkedin && !/^https:\/\//.test(linkedin)) || (!row.name && !email))
           return json(res, 400, {error: messages.invalid});
+        if (email) {
+          const result = await verify(email);
+          if (!result.ok) return json(res, 400, {error: result.note});
+          if (result.status === 'personal') row.email_status = 'risky';
+        }
         const {data: saved, error} = await db.from('creative_os_contacts').insert(row).select(CONTACT_FIELDS).single();
         if (error?.code === '23505') return json(res, 409, {error: 'This email is already saved as a contact.'});
         if (error) throw Error('storage');

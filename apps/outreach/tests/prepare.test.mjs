@@ -83,7 +83,7 @@ test('the prepare endpoint redrafts an open lead with company contacts and refus
       maybeSingle: async () => ({data: rows[table]}), then: (ok, bad) => Promise.resolve({data: rows[table]}).then(ok, bad)};
     return chain;
   }};
-  const handler = createLeadsHandler({env, makeDb: () => db, drafter: () => async () => ({subject: 'Hello', body: 'Draft', warnings: []})});
+  const handler = createLeadsHandler({env, makeDb: () => db, drafter: () => async () => ({subject: 'Hello', body: 'Draft', warnings: []}), verify: async () => ({ok: true, status: 'ok', note: ''}), site: async () => ({builder: 'Wix', dated: true, notes: ['Built on Wix', 'Footer copyright says 2019']})});
   const call = async body => { const res = {headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(v) { this.body = v; }};
     await handler({method: 'POST', query: {action: 'prepare'}, headers: {origin: env.APP_URL, authorization: 'Bearer t'}, body}, res); return res; };
   let res = await call({leadId: 'l1'});
@@ -92,6 +92,38 @@ test('the prepare endpoint redrafts an open lead with company contacts and refus
   assert.equal(out.lead.email, 'jo@nimbus.io');
   assert.equal(out.lead.emailStage, 'Ready for review');
   assert.equal(out.prepared.kind, 'email');
+  assert.match(out.lead.notes, /Website: Built on Wix · Footer copyright says 2019 \(possible redesign opening\)/);
   res = await call({leadId: 'l2'}); assert.equal(res.statusCode, 409);
   res = await call({leadId: 'missing'}); assert.equal(res.statusCode, 404);
+});
+
+test('unverified addresses are checked with Hunter before drafting, and failures move to the next person', async () => {
+  const people = [
+    {id: '1', name: 'Jo Park', role: 'CEO', email: 'jo@nimbus.io', email_status: 'risky'},
+    {id: '2', name: 'Ana Ruiz', role: 'Founder', email: 'ana@nimbus.io', email_status: 'risky'}];
+  const asked = [];
+  const confirm = async c => { asked.push(c.email); return c.email === 'jo@nimbus.io' ? 'invalid' : 'verified'; };
+  const out = await prepareLead({lead: base, contacts: people, confirm, draft: async () => ({subject: 's', body: 'b', warnings: []})});
+  assert.deepEqual(asked, ['jo@nimbus.io', 'ana@nimbus.io']);
+  assert.equal(out.lead.email, 'ana@nimbus.io');
+  assert.equal(out.lead.verification, 'Verified');
+  assert.match(out.warnings.join(' '), /jo@nimbus\.io failed Hunter verification/);
+
+  const checked = [];
+  await prepareLead({lead: base, contacts: [{...people[0], email_status: 'verified'}], confirm: async c => { checked.push(c); return 'verified'; }, draft: async () => ({subject: 's', body: 'b', warnings: []})});
+  assert.equal(checked.length, 0, 'already verified addresses spend no credit');
+
+  const down = await prepareLead({lead: base, contacts: people, confirm: async () => { throw Error('hunter_error'); }, draft: async () => ({subject: 's', body: 'b', warnings: []})});
+  assert.equal(down.lead.email, 'jo@nimbus.io');
+  assert.match(down.warnings.join(' '), /Could not verify/);
+});
+
+test('the Hunter verifier maps statuses and falls back to the second key', async () => {
+  const {hunterVerify} = await import('../lib/hunter.mjs');
+  const reply = status => async (url, opts) => opts.headers['X-API-KEY'] === 'one' ? {ok: false, status: 429} : {ok: true, json: async () => ({data: {status}})};
+  const env = {HUNTER_API_KEY: 'one', HUNTER_API_KEY_2: 'two'};
+  assert.equal(await hunterVerify('a@b.co', env, reply('valid')), 'verified');
+  assert.equal(await hunterVerify('a@b.co', env, reply('disposable')), 'invalid');
+  assert.equal(await hunterVerify('a@b.co', env, reply('accept_all')), 'risky');
+  await assert.rejects(hunterVerify('a@b.co', {}, reply('valid')), /hunter_setup/);
 });

@@ -823,3 +823,65 @@ Tests: `tests/prepare.test.mjs` (6). Outreach and discovery 106 pass, root 51 pa
 Also: optional `HUNTER_API_KEY_2` is tried only when the first Hunter key is rejected or out of credits (both lookups share `lib/hunter.mjs`).
 
 Not done / limits: drafting needs Claude connected in Connections; without it the lead is prepared without a draft and says so. Time zones are a best guess from location text. Discover's accept button (UI thread) should show the `prepared` warnings returned with the lead. Not deployed.
+
+## 2026-12-12 — daily top picks
+
+Ath chose this over learning from results and agency workspaces.
+
+- `apps/outreach/lib/screening.mjs`: after each scheduled scan, Claude (the owner's connection) screens up to 45 new or changed prospects in batches of 15 against the ideal client (funded software startups, Seed to Series B, USA, Middle East, EU, UK) and both offer tracks. Each gets pick, maybe or skip, a 0–100 fit and a one-line reason. A prospect is screened again only when new evidence arrives.
+- `GET /api/leads/prospects` now returns `picks` (up to 10 picks, best fit first), `queue` (maybes and unscreened) and `screenedOut` (skips, with reasons). Skips stay visible and can still be accepted; nothing is dismissed, accepted or contacted automatically.
+- `POST /api/leads/screen` screens on demand.
+- Migration `202612120001_prospect_screens.sql`: one new server-only table. Before it is applied the queue works unscreened.
+
+Tests: `tests/screening.test.mjs` (4) and migration checks. Outreach and discovery 111 pass, root 51 pass, build passes.
+
+Not done / limits: needs Claude connected in Connections; without it the queue is unscreened and the scan logs nothing new. Screening costs one Claude call per 15 prospects. The Discover screen (UI thread) needs to show the picks list and the screened-out list. Not deployed.
+
+## 2026-12-13 — open-source data for a stronger pipeline
+
+Ath asked to use published GitHub projects where they are secure and have no hidden agenda. The rule applied: use their data, not their code. Nothing from these projects runs inside Creative OS, and no new npm packages were added.
+
+Vetted and used:
+- **yc-oss/api** (github.com/yc-oss/api): daily JSON of Y Combinator companies, built from YC's public directory. `lib/yc.mjs` reads the current and previous year's batches from raw.githubusercontent.com and keeps active, early-stage software companies in the US, Canada, Europe, UK or Middle East, as funding signals (subscription track), top 60 per scan, best first (hiring and recent batches score higher). The company website comes with the signal, so accepting fills the domain and contact lookup can start at once. The repository shows no licence file; the data are public company facts and only the JSON is read.
+- **disposable-email-domains** (CC0, about 11,000 domains), vendored at a fixed commit in `apps/outreach/data/` with a README. `lib/email-checks.mjs` rejects throwaway domains and domains with no mail server (DNS MX lookup only, never SMTP), and marks personal mailboxes. Used when a contact is added by hand and when a lead is prepared.
+
+Looked at and not used:
+- Wappalyzer forks (webappanalyzer): GPL-3.0 data. `lib/site-signals.mjs` uses a small fingerprint list of our own instead (Webflow, Framer, WordPress, Wix, Squarespace, Shopify, Bubble, HubSpot, Next.js, Notion sites, Carrd) and flags dated sites (old copyright year, no mobile viewport, old jQuery, Bootstrap 3). On accept or prepare, the homepage is read once (https only, two redirects at most, no IP addresses, 8 s timeout) and the result goes into the lead notes for the draft.
+- SMTP mailbox verifiers (Reacher, AfterShip email-verifier): need outbound port 25, which serverless hosts block, and probing mail servers can harm sender reputation.
+- LinkedIn and job-board scrapers (for example JobSpy) and paid scraping actors: they break those sites' terms.
+
+Also: `vercel.json` includes `data/**` with the API functions so the vendored list ships.
+
+Tests: `tests/open-data.test.mjs` (4) and updated prepare tests. Outreach and discovery 115 pass, root 51 pass, build passes. Not deployed.
+
+## 2026-12-13 — learn from results
+
+Ath chose this over product-launch signals and agency workspaces.
+
+- `apps/outreach/lib/results.mjs`: maps each lead back to its source (the part after " · " in the lead's source) and offer track, and counts prospects found, accepted and dismissed, leads, emailed, replied, meetings, won and lost. Outcomes use the furthest stage reached, the send history and Gmail reply records.
+- Ranking: a source with at least 10 decisions, or 8 emails, gets a score nudge of up to ±15 in the review queue, from how often you accept it and how often it gets replies, compared with all sources (smoothed so small numbers do not swing it). The reason shows in the prospect's "why" line.
+- `GET /api/leads/results`: per-source rows with rates and the current rank adjustment, per-offer rows, and a weekly report (this week against last week: prospects found, accepted, dismissed, emails sent; replies, meetings and wins to date; best replying source).
+- Read-only: nothing is changed, dismissed or contacted.
+
+Tests: `tests/results.test.mjs` (4). Outreach and discovery 119 pass, root 51 pass, build passes.
+
+Not done / limits: replies and wins have no dates in the workspace, so the weekly report gives them as totals to date. Source counts cover signals still held (the most recent 3,000). A results page in the app is UI-thread work. Not deployed.
+
+## 2026-12-13 — Hunter email verification before review
+
+- When a lead is prepared (on accept or on demand), the chosen address is checked with Hunter's Email Verifier (half a credit) unless Hunter already marked it verified. Invalid or disposable results move on to the next best person, up to three checks. The result is saved on the contact. Without a Hunter key, nothing changes.
+- `lib/hunter.mjs` `hunterVerify` uses the same second-key fallback as contact search.
+
+Tests: 2 new in `tests/prepare.test.mjs`. Outreach and discovery 121 pass.
+
+Limit: contacts table statuses are verified, risky or unverified; a failed address is saved as unverified and could be checked again on a later prepare.
+
+## 2026-12-13 — startup launch signals (Show HN)
+
+Ath chose startup launches as the next source.
+
+- `apps/outreach/lib/launches.mjs`: each scan reads Show HN posts from the last 14 days with at least 5 points (public HN search API). It keeps named products with their own https website and drops code libraries, open-source tools and hobby posts. Each becomes a `launch` prospect on the project track, live for 21 days, ranked between direct requests and funding. Front-page and software launches score higher. The product website comes with the signal, so accepting fills the domain.
+- Migration `202612130001_launch_signals.sql` adds the `launch` kind.
+- Product Hunt is not included: its API terms forbid commercial use without permission from Product Hunt (hello@producthunt.com).
+
+Tests: `tests/launches.test.mjs` (3) plus a migration check. Outreach and discovery 124 pass, root 51 pass, build passes. Not deployed.
