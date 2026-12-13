@@ -5,7 +5,7 @@ import {serverDb, json, requireOwner} from './http-server.mjs';
 import {companyKey} from './pipeline.mjs';
 import {toSignals, reviewQueue, leadFor, pickContacts, sourceStats, domainOf, keyOf} from './prospects.mjs';
 import {prepareLead, claudeDrafter} from './prepare.mjs';
-import {hunterDomainSearch, hunterKeys} from './hunter.mjs';
+import {hunterDomainSearch, hunterKeys, hunterVerify} from './hunter.mjs';
 import {arrangeQueue, runScreening} from './screening.mjs';
 import {checkEmail} from './email-checks.mjs';
 import {readSite} from './site-signals.mjs';
@@ -82,6 +82,13 @@ function withSite(lead, found) {
   return {...lead, notes: [lead.notes, 'Website: ' + found.notes.join(' · ') + (found.dated ? ' (possible redesign opening)' : '')].filter(Boolean).join('\n')};
 }
 
+// Verifies one stored contact with Hunter and saves the result. Without a Hunter key it does nothing.
+const confirmer = (db, owner, env, fetcher, emailVerifier) => hunterKeys(env).length ? async contact => {
+  const status = await emailVerifier(contact.email, env, fetcher);
+  if (contact.id) check(await db.from('creative_os_contacts').update({email_status: status === 'invalid' ? 'unverified' : status}).eq('id', contact.id).eq('owner_id', owner));
+  return status;
+} : null;
+
 async function workspaceDoc(db, owner) {
   return check(await db.from('creative_os_workspaces').select('document').eq('owner_id', owner).maybeSingle())?.document || {};
 }
@@ -103,7 +110,7 @@ async function liveSignals(db, keys) {
   return check(await query) || [];
 }
 
-export function createLeadsHandler({env = process.env, makeDb = serverDb, fetcher = fetch, now = () => Date.now(), drafter = claudeDrafter, screenDeps = {}, verify = checkEmail, site = readSite} = {}) {
+export function createLeadsHandler({env = process.env, makeDb = serverDb, fetcher = fetch, now = () => Date.now(), drafter = claudeDrafter, screenDeps = {}, verify = checkEmail, site = readSite, emailVerifier = hunterVerify} = {}) {
   return async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     let origin;
@@ -177,7 +184,7 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
         const looked = await ensureContacts(db, owner, company, contacts, env, fetcher);
         const base = withSite(leadFor(company, signals, looked.contacts, randomUUID()), company.domain ? await site(company.domain, fetcher) : null);
         const prep = await prepareLead({lead: base, contacts: looked.contacts,
-          document: await workspaceDoc(db, owner), draft: drafter(db, owner, env), verify});
+          document: await workspaceDoc(db, owner), draft: drafter(db, owner, env), verify, confirm: confirmer(db, owner, env, fetcher, emailVerifier)});
         return json(res, 200, {company: {...company, contacts: looked.contacts}, lead: prep.lead,
           prepared: {kind: prep.kind, fit: prep.fit, warnings: [...looked.warnings, ...prep.warnings]}});
       }
@@ -191,7 +198,7 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
         let looked = {contacts: [], warnings: []};
         if (found) looked = await ensureContacts(db, owner, found, check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', found.id)) || [], env, fetcher);
         const domain = found?.domain || domainOf(lead.website || '');
-        const prep = await prepareLead({lead: withSite(lead, domain ? await site(domain, fetcher) : null), contacts: looked.contacts, document, draft: drafter(db, owner, env), verify});
+        const prep = await prepareLead({lead: withSite(lead, domain ? await site(domain, fetcher) : null), contacts: looked.contacts, document, draft: drafter(db, owner, env), verify, confirm: confirmer(db, owner, env, fetcher, emailVerifier)});
         return json(res, 200, {lead: prep.lead, prepared: {kind: prep.kind, fit: prep.fit, warnings: [...looked.warnings, ...prep.warnings]}});
       }
       const company = check(await db.from('creative_os_companies').select('*').eq('id', String(body.companyId || '')).eq('owner_id', owner).maybeSingle());

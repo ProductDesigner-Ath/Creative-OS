@@ -866,3 +866,12 @@ Ath chose this over product-launch signals and agency workspaces.
 Tests: `tests/results.test.mjs` (4). Outreach and discovery 119 pass, root 51 pass, build passes.
 
 Not done / limits: replies and wins have no dates in the workspace, so the weekly report gives them as totals to date. Source counts cover signals still held (the most recent 3,000). A results page in the app is UI-thread work. Not deployed.
+
+## 2026-12-13 — Hunter email verification before review
+
+- When a lead is prepared (on accept or on demand), the chosen address is checked with Hunter's Email Verifier (half a credit) unless Hunter already marked it verified. Invalid or disposable results move on to the next best person, up to three checks. The result is saved on the contact. Without a Hunter key, nothing changes.
+- `lib/hunter.mjs` `hunterVerify` uses the same second-key fallback as contact search.
+
+Tests: 2 new in `tests/prepare.test.mjs`. Outreach and discovery 121 pass.
+
+Limit: contacts table statuses are verified, risky or unverified; a failed address is saved as unverified and could be checked again on a later prepare.

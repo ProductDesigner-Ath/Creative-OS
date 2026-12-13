@@ -55,7 +55,7 @@ export function directionFor(lead, kind) {
 const FIT = 'Also judge fit: if the evidence does not show a funded software company or a clear design need, start reply with "Weak fit:" and the reason.';
 
 // Fills contact, time zone and a first draft on a lead. Failures become warnings; the lead is always returned.
-export async function prepareLead({lead, contacts = [], document = {}, draft, verify = null}) {
+export async function prepareLead({lead, contacts = [], document = {}, draft, verify = null, confirm = null}) {
   const next = {...lead};
   const warnings = [];
   let pool = contacts;
@@ -69,7 +69,16 @@ export async function prepareLead({lead, contacts = [], document = {}, draft, ve
     }
     pool = usable;
   }
-  const person = bestContact(pool);
+  // With a confirmer, check the chosen address with Hunter unless it is already verified; try up to three people.
+  let person = bestContact(pool);
+  for (let tries = 0; confirm && person && person.email_status !== 'verified' && tries < 3; tries++) {
+    let status;
+    try { status = await confirm(person); } catch { warnings.push('Could not verify ' + person.email + ' with Hunter.'); break; }
+    if (status !== 'invalid') { person = {...person, email_status: status}; break; }
+    warnings.push(person.email + ' failed Hunter verification.');
+    pool = pool.filter(c => c !== person);
+    person = bestContact(pool);
+  }
   if (person) Object.assign(next, {contact: person.name, role: person.role, email: person.email,
     verification: person.email_status === 'verified' ? 'Verified' : 'Unverified'});
   else if (lead.email) warnings.push('Kept the saved email; no stored contact matched.');
