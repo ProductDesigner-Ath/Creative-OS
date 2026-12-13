@@ -248,3 +248,7 @@ Optional: `HUNTER_API_KEY_2` (Production) adds a second Hunter key from an accou
 
 1. Apply `supabase/migrations/202612120001_prospect_screens.sql` after `202612110002_lead_sources.sql`.
 2. Connect Claude in Connections (or set `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL`). Screening then runs after each scheduled scan; `POST /api/leads/screen` runs it on demand.
+
+## Open-source data sources — 13 December 2026
+
+No new keys or migrations. The YC directory is read from raw.githubusercontent.com during each scan. The disposable-domain list ships with the app (`apps/outreach/data/`). Homepages of accepted prospects are read once over https.

@@ -7,6 +7,8 @@ import {toSignals, reviewQueue, leadFor, pickContacts, sourceStats, domainOf, ke
 import {prepareLead, claudeDrafter} from './prepare.mjs';
 import {hunterDomainSearch, hunterKeys} from './hunter.mjs';
 import {arrangeQueue, runScreening} from './screening.mjs';
+import {checkEmail} from './email-checks.mjs';
+import {readSite} from './site-signals.mjs';
 
 const check = ({data, error}) => { if (error) throw Error('storage'); return data; };
 const SIGNAL_FIELDS = 'id,kind,platform,url,company,company_key,title,excerpt,service,location,score,reasons,offer,people,published_at,deadline,first_seen,last_seen';
@@ -62,6 +64,12 @@ export async function screenOwner(db, owner, env, now = Date.now(), deps = {}) {
   return runScreening({db, owner, env, queue, screens: await ownerScreens(db, owner), now, ...deps});
 }
 
+// Adds what the homepage shows to the lead's research notes, once.
+function withSite(lead, found) {
+  if (!found?.notes.length || /^Website: /m.test(lead.notes || '')) return lead;
+  return {...lead, notes: [lead.notes, 'Website: ' + found.notes.join(' · ') + (found.dated ? ' (possible redesign opening)' : '')].filter(Boolean).join('\n')};
+}
+
 async function workspaceDoc(db, owner) {
   return check(await db.from('creative_os_workspaces').select('document').eq('owner_id', owner).maybeSingle())?.document || {};
 }
@@ -88,7 +96,7 @@ async function liveSignals(db, keys) {
   return check(await query) || [];
 }
 
-export function createLeadsHandler({env = process.env, makeDb = serverDb, fetcher = fetch, now = () => Date.now(), drafter = claudeDrafter, screenDeps = {}} = {}) {
+export function createLeadsHandler({env = process.env, makeDb = serverDb, fetcher = fetch, now = () => Date.now(), drafter = claudeDrafter, screenDeps = {}, verify = checkEmail, site = readSite} = {}) {
   return async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     let origin;
@@ -138,7 +146,9 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
         }
         const signals = await liveSignals(db, [key]);
         if (!signals.length) return json(res, 404, {error: messages.company_missing});
-        const domain = domainOf(body.website || '');
+        // Signals that start with the company's website (the YC directory) fill the domain when none was given.
+        const listed = signals.map(s => /^(https?:\/\/\S+) · /.exec(s.excerpt || '')?.[1]).find(Boolean);
+        const domain = domainOf(body.website || listed || '');
         const id = check(await db.rpc('accept_creative_os_prospect', {p_owner: owner, p_key: key, p_name: signals[0].company, p_domain: domain, p_source: 'Discover'}));
         if (domain) check(await db.from('creative_os_companies').update({domain, updated_at: new Date(now()).toISOString()}).eq('id', id).eq('owner_id', owner).eq('domain', ''));
         const company = check(await db.from('creative_os_companies').select('*').eq('id', id).eq('owner_id', owner).single());
@@ -152,8 +162,9 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
           contacts = check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', id)) || [];
         }
         const looked = await ensureContacts(db, owner, company, contacts, env, fetcher);
-        const prep = await prepareLead({lead: leadFor(company, signals, looked.contacts, randomUUID()), contacts: looked.contacts,
-          document: await workspaceDoc(db, owner), draft: drafter(db, owner, env)});
+        const base = withSite(leadFor(company, signals, looked.contacts, randomUUID()), company.domain ? await site(company.domain, fetcher) : null);
+        const prep = await prepareLead({lead: base, contacts: looked.contacts,
+          document: await workspaceDoc(db, owner), draft: drafter(db, owner, env), verify});
         return json(res, 200, {company: {...company, contacts: looked.contacts}, lead: prep.lead,
           prepared: {kind: prep.kind, fit: prep.fit, warnings: [...looked.warnings, ...prep.warnings]}});
       }
@@ -166,7 +177,8 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
         const found = lead.companyId && check(await db.from('creative_os_companies').select('*').eq('id', lead.companyId).eq('owner_id', owner).maybeSingle());
         let looked = {contacts: [], warnings: []};
         if (found) looked = await ensureContacts(db, owner, found, check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', found.id)) || [], env, fetcher);
-        const prep = await prepareLead({lead, contacts: looked.contacts, document, draft: drafter(db, owner, env)});
+        const domain = found?.domain || domainOf(lead.website || '');
+        const prep = await prepareLead({lead: withSite(lead, domain ? await site(domain, fetcher) : null), contacts: looked.contacts, document, draft: drafter(db, owner, env), verify});
         return json(res, 200, {lead: prep.lead, prepared: {kind: prep.kind, fit: prep.fit, warnings: [...looked.warnings, ...prep.warnings]}});
       }
       const company = check(await db.from('creative_os_companies').select('*').eq('id', String(body.companyId || '')).eq('owner_id', owner).maybeSingle());
@@ -187,6 +199,11 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
           email, linkedin, source: 'manual', email_status: 'unverified'};
         if ((email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) || (linkedin && !/^https:\/\//.test(linkedin)) || (!row.name && !email))
           return json(res, 400, {error: messages.invalid});
+        if (email) {
+          const result = await verify(email);
+          if (!result.ok) return json(res, 400, {error: result.note});
+          if (result.status === 'personal') row.email_status = 'risky';
+        }
         const {data: saved, error} = await db.from('creative_os_contacts').insert(row).select(CONTACT_FIELDS).single();
         if (error?.code === '23505') return json(res, 409, {error: 'This email is already saved as a contact.'});
         if (error) throw Error('storage');

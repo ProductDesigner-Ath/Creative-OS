@@ -1,5 +1,6 @@
 // Funding signals: SEC Form D filings (US) and startup funding news feeds (US, EU, Middle East).
 // A funding round is a reason to research a company, not proof that it buys design services.
+import {scanYc} from './yc.mjs';
 const DAY = 86400000;
 const decode = s => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]*>/g, ' ')
   .replace(/&amp;/g, '&').replace(/&#0?39;|&rsquo;|&lsquo;|&#8217;/g, "'").replace(/&quot;|&ldquo;|&rdquo;/g, '"')
@@ -155,5 +156,6 @@ export async function scanFunding(get, env = {}, now = Date.now()) {
       if (i + 8 < candidates.length) await new Promise(r => setTimeout(r, 1100));
     }
   } catch { failed.push('SEC Form D'); }
+  try { const yc = await scanYc(get, now); results.push(...yc.funding); failed.push(...yc.failed); } catch { failed.push('Y Combinator'); }
   return {funding: results, failed};
 }

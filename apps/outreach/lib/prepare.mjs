@@ -55,10 +55,21 @@ export function directionFor(lead, kind) {
 const FIT = 'Also judge fit: if the evidence does not show a funded software company or a clear design need, start reply with "Weak fit:" and the reason.';
 
 // Fills contact, time zone and a first draft on a lead. Failures become warnings; the lead is always returned.
-export async function prepareLead({lead, contacts = [], document = {}, draft}) {
-  const person = bestContact(contacts);
+export async function prepareLead({lead, contacts = [], document = {}, draft, verify = null}) {
   const next = {...lead};
   const warnings = [];
+  let pool = contacts;
+  // With a checker, skip people whose address is throwaway or whose domain takes no mail.
+  if (verify) {
+    const usable = [];
+    for (const c of contacts.filter(c => c.email)) {
+      const result = await verify(c.email);
+      if (result.ok) usable.push(c); else warnings.push(c.email + ': ' + result.note);
+      if (result.status === 'personal') warnings.push(c.email + ' is a personal mailbox.');
+    }
+    pool = usable;
+  }
+  const person = bestContact(pool);
   if (person) Object.assign(next, {contact: person.name, role: person.role, email: person.email,
     verification: person.email_status === 'verified' ? 'Verified' : 'Unverified'});
   else if (lead.email) warnings.push('Kept the saved email; no stored contact matched.');

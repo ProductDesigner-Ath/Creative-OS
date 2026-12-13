@@ -83,7 +83,7 @@ test('the prepare endpoint redrafts an open lead with company contacts and refus
       maybeSingle: async () => ({data: rows[table]}), then: (ok, bad) => Promise.resolve({data: rows[table]}).then(ok, bad)};
     return chain;
   }};
-  const handler = createLeadsHandler({env, makeDb: () => db, drafter: () => async () => ({subject: 'Hello', body: 'Draft', warnings: []})});
+  const handler = createLeadsHandler({env, makeDb: () => db, drafter: () => async () => ({subject: 'Hello', body: 'Draft', warnings: []}), verify: async () => ({ok: true, status: 'ok', note: ''}), site: async () => ({builder: 'Wix', dated: true, notes: ['Built on Wix', 'Footer copyright says 2019']})});
   const call = async body => { const res = {headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(v) { this.body = v; }};
     await handler({method: 'POST', query: {action: 'prepare'}, headers: {origin: env.APP_URL, authorization: 'Bearer t'}, body}, res); return res; };
   let res = await call({leadId: 'l1'});
@@ -92,6 +92,7 @@ test('the prepare endpoint redrafts an open lead with company contacts and refus
   assert.equal(out.lead.email, 'jo@nimbus.io');
   assert.equal(out.lead.emailStage, 'Ready for review');
   assert.equal(out.prepared.kind, 'email');
+  assert.match(out.lead.notes, /Website: Built on Wix · Footer copyright says 2019 \(possible redesign opening\)/);
   res = await call({leadId: 'l2'}); assert.equal(res.statusCode, 409);
   res = await call({leadId: 'missing'}); assert.equal(res.statusCode, 404);
 });

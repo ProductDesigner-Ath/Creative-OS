@@ -836,3 +836,20 @@ Ath chose this over learning from results and agency workspaces.
 Tests: `tests/screening.test.mjs` (4) and migration checks. Outreach and discovery 111 pass, root 51 pass, build passes.
 
 Not done / limits: needs Claude connected in Connections; without it the queue is unscreened and the scan logs nothing new. Screening costs one Claude call per 15 prospects. The Discover screen (UI thread) needs to show the picks list and the screened-out list. Not deployed.
+
+## 2026-12-13 — open-source data for a stronger pipeline
+
+Ath asked to use published GitHub projects where they are secure and have no hidden agenda. The rule applied: use their data, not their code. Nothing from these projects runs inside Creative OS, and no new npm packages were added.
+
+Vetted and used:
+- **yc-oss/api** (github.com/yc-oss/api): daily JSON of Y Combinator companies, built from YC's public directory. `lib/yc.mjs` reads the current and previous year's batches from raw.githubusercontent.com and keeps active, early-stage software companies in the US, Canada, Europe, UK or Middle East, as funding signals (subscription track), top 60 per scan, best first (hiring and recent batches score higher). The company website comes with the signal, so accepting fills the domain and contact lookup can start at once. The repository shows no licence file; the data are public company facts and only the JSON is read.
+- **disposable-email-domains** (CC0, about 11,000 domains), vendored at a fixed commit in `apps/outreach/data/` with a README. `lib/email-checks.mjs` rejects throwaway domains and domains with no mail server (DNS MX lookup only, never SMTP), and marks personal mailboxes. Used when a contact is added by hand and when a lead is prepared.
+
+Looked at and not used:
+- Wappalyzer forks (webappanalyzer): GPL-3.0 data. `lib/site-signals.mjs` uses a small fingerprint list of our own instead (Webflow, Framer, WordPress, Wix, Squarespace, Shopify, Bubble, HubSpot, Next.js, Notion sites, Carrd) and flags dated sites (old copyright year, no mobile viewport, old jQuery, Bootstrap 3). On accept or prepare, the homepage is read once (https only, two redirects at most, no IP addresses, 8 s timeout) and the result goes into the lead notes for the draft.
+- SMTP mailbox verifiers (Reacher, AfterShip email-verifier): need outbound port 25, which serverless hosts block, and probing mail servers can harm sender reputation.
+- LinkedIn and job-board scrapers (for example JobSpy) and paid scraping actors: they break those sites' terms.
+
+Also: `vercel.json` includes `data/**` with the API functions so the vendored list ships.
+
+Tests: `tests/open-data.test.mjs` (4) and updated prepare tests. Outreach and discovery 115 pass, root 51 pass, build passes. Not deployed.
