@@ -19,3 +19,6 @@ apps/outreach/dist/
 .env.*
 !.env.example
 .vercel/
+
+# Local code graph built by graphify (.claude/hooks/graphify-setup.sh)
+graphify-out/
