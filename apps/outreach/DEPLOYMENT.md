@@ -252,3 +252,7 @@ Optional: `HUNTER_API_KEY_2` (Production) adds a second Hunter key from an accou
 ## Open-source data sources — 13 December 2026
 
 No new keys or migrations. The YC directory is read from raw.githubusercontent.com during each scan. The disposable-domain list ships with the app (`apps/outreach/data/`). Homepages of accepted prospects are read once over https.
+
+## Startup launch signals — 13 December 2026
+
+Apply `supabase/migrations/202612130001_launch_signals.sql` after `202612120001_prospect_screens.sql`, before deploying. No keys needed.

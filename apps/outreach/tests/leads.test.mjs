@@ -125,6 +125,8 @@ test('SQL keeps lead tables server-only, accepts idempotently and ties contacts 
     await db.exec(`insert into public.creative_os_signals(kind,platform,url,company,company_key) values ('tender','TED','https://ted.example/1','Lyon','lyon')`);
     await db.exec(await readFile(new URL('../../../supabase/migrations/202612110002_lead_sources.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../../../supabase/migrations/202612120001_prospect_screens.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../../../supabase/migrations/202612130001_launch_signals.sql', import.meta.url), 'utf8'));
+    await db.exec(`insert into public.creative_os_signals(kind,platform,url,company,company_key,offer) values ('launch','Show HN','https://news.ycombinator.com/item?id=1','Lumen','lumen','project')`);
     await assert.rejects(db.exec(`insert into public.creative_os_prospect_screens(owner_id,company_key,verdict,fit,evidence_at) values ('${owner}','acme','great',50,now())`), /check/);
     assert.equal((await db.query(`select offer from public.creative_os_signals where url='https://ted.example/1'`)).rows[0].offer, 'project', 'existing tenders become projects');
     await db.exec(`insert into public.creative_os_signals(kind,platform,url,company,company_key,people) values ('funding','SEC Form D','https://sec.example/1','Nimbus','nimbus','[{"name":"Jo Park","role":"CEO"}]')`);

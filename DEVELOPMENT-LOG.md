@@ -875,3 +875,13 @@ Not done / limits: replies and wins have no dates in the workspace, so the weekl
 Tests: 2 new in `tests/prepare.test.mjs`. Outreach and discovery 121 pass.
 
 Limit: contacts table statuses are verified, risky or unverified; a failed address is saved as unverified and could be checked again on a later prepare.
+
+## 2026-12-13 — startup launch signals (Show HN)
+
+Ath chose startup launches as the next source.
+
+- `apps/outreach/lib/launches.mjs`: each scan reads Show HN posts from the last 14 days with at least 5 points (public HN search API). It keeps named products with their own https website and drops code libraries, open-source tools and hobby posts. Each becomes a `launch` prospect on the project track, live for 21 days, ranked between direct requests and funding. Front-page and software launches score higher. The product website comes with the signal, so accepting fills the domain.
+- Migration `202612130001_launch_signals.sql` adds the `launch` kind.
+- Product Hunt is not included: its API terms forbid commercial use without permission from Product Hunt (hello@producthunt.com).
+
+Tests: `tests/launches.test.mjs` (3) plus a migration check. Outreach and discovery 124 pass, root 51 pass, build passes. Not deployed.

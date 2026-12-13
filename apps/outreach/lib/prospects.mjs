@@ -79,6 +79,7 @@ export function toSignals(feed, now = Date.now()) {
       score, reasons: tender.region + ' government · ' + reasons, published_at: null, deadline: tender.due, offer: 'project'});
   }
   for (const item of feed.funding || []) add({...item, kind: 'funding', offer: 'subscription'});
+  for (const item of feed.launches || []) add({...item, kind: 'launch', offer: 'project'});
   return [...rows.values()];
 }
 
@@ -94,11 +95,12 @@ export function platformOf(url) {
 export function isLive(signal, now = Date.now()) {
   if (signal.kind === 'tender') return signal.deadline ? Date.parse(signal.deadline) + DAY > now : now - Date.parse(signal.first_seen) < 30 * DAY;
   if (signal.kind === 'hiring') return now - Date.parse(signal.last_seen) < 3 * DAY;
+  if (signal.kind === 'launch') return now - Date.parse(signal.published_at || signal.first_seen) < 21 * DAY;
   if (signal.kind === 'funding') return now - Date.parse(signal.published_at || signal.first_seen) < 45 * DAY;
   return now - Date.parse(signal.published_at || signal.first_seen) < 30 * DAY;
 }
 
-const kindRank = {request: 4, funding: 3, tender: 2, hiring: 1};
+const kindRank = {request: 5, launch: 4, funding: 3, tender: 2, hiring: 1};
 const capOf = s => s.kind === 'hiring' ? (s.offer === 'project' ? CONTRACT_CAP : HIRING_CAP) : 100;
 
 // Groups live signals by company and hides companies already handled.
@@ -143,14 +145,15 @@ export function leadFor(company, signals, contacts, id) {
     id, companyId: company.id, company: company.name, contact: person?.name || '', role: person?.role || '',
     email: person?.email || '', linkedin: person?.linkedin || '', website: company.domain ? 'https://' + company.domain : '',
     verification: person ? (person.email_status === 'verified' ? 'Verified' : 'Unverified') : '',
-    source: top ? ({request: 'Public request', tender: 'Public tender', hiring: 'Hiring signal', funding: 'Funding signal'})[top.kind] + ' · ' + top.platform : 'Manual',
+    source: top ? ({request: 'Public request', tender: 'Public tender', hiring: 'Hiring signal', funding: 'Funding signal', launch: 'Product launch'})[top.kind] + ' · ' + top.platform : 'Manual',
     offer: signals.some(s => s.offer === 'project' && s.kind !== 'hiring') || top?.offer === 'project' ? 'project' : 'subscription',
     listing: top?.url || '', opportunity: top?.title || '', market: top?.service || 'Unsorted',
     score: top ? Math.min(capOf(top), top.score) : 0,
     status: 'New', emailStage: 'Researching',
     nextAction: person?.email ? 'Review evidence and draft first email' : 'Find decision makers',
     notes: ['Accepted from Discover.', top?.kind === 'hiring' && top.offer !== 'project' ? 'Hiring signal only: confirm they would use an external partner before outreach.' : '',
-      top?.kind === 'funding' ? 'Funding signal: check their current design setup before outreach.' : '', ...evidence].filter(Boolean).join('\n'),
+      top?.kind === 'funding' ? 'Funding signal: check their current design setup before outreach.' : '',
+      top?.kind === 'launch' ? 'Product launch: look at the launch page and website; offer help that fits what they just shipped.' : '', ...evidence].filter(Boolean).join('\n'),
     due: top?.deadline || '', tags: [], subject: '', body: '', raw: {}
   };
 }
