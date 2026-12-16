@@ -36,7 +36,7 @@ export function zoneFor(lead = {}) {
 const DECIDER = /founder|ceo|chief|head|director|vp\b|vice president|owner|president/i;
 // Best person to write to: verified before risky, decision makers before others. Null when nobody has an email.
 export function bestContact(contacts = []) {
-  const rank = c => (c.email_status === 'verified' ? 4 : c.email_status === 'risky' ? 2 : 0) + (DECIDER.test(c.role || '') ? 1 : 0);
+  const rank = c => (c.email_status === 'verified' ? 4 : c.email_status === 'risky' ? 2 : 0) + (DECIDER.test(c.role || '') ? 1 : 0) - (/guessed/.test(c.source || '') ? 1 : 0);
   return contacts.filter(c => c.email).sort((a, b) => rank(b) - rank(a) || (b.confidence || 0) - (a.confidence || 0))[0] || null;
 }
 
@@ -80,7 +80,7 @@ export async function prepareLead({lead, contacts = [], document = {}, draft, ve
     person = bestContact(pool);
   }
   if (person) Object.assign(next, {contact: person.name, role: person.role, email: person.email,
-    verification: person.email_status === 'verified' ? 'Verified' : 'Unverified'});
+    verification: person.email_status === 'verified' ? 'Verified' : /guessed/.test(person.source || '') ? 'Guess' : 'Unverified'});
   else if (lead.email) warnings.push('Kept the saved email; no stored contact matched.');
   const zone = zoneFor(next);
   if (zone) next.timezone = zone; else warnings.push('Recipient time zone unknown. Your own time zone will be used for the send slot.');

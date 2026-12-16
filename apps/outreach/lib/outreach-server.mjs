@@ -2,6 +2,7 @@ import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {serverDb,json,requireOwner} from './http-server.mjs';
 import {OAuth2Client} from 'google-auth-library';
 import {COMPOSE_SCOPE,MAILBOXES,settings,unseal} from './gmail-server.mjs';
+import {sendGate,allowList,DEFAULT_LINKS,OUR_DOMAINS} from './send-gate.mjs';
 
 export const digest=value=>createHash('sha256').update(value).digest('hex');
 export function emailAddress(value){
@@ -82,6 +83,10 @@ export function createOutreachHandler({env=process.env,makeDb=serverDb,authorize
     const workspace=checked(await db.from('creative_os_workspaces').select('document').eq('owner_id',owner).maybeSingle());
     const lead=workspace?.document?.leads?.find(l=>l.id===req.body?.leadId),draft=validateDraft(lead),mailbox=req.body?.mailbox;
     if(!MAILBOXES.includes(mailbox))throw Error('mailbox_disconnected');
+    const site=String(lead.website||'').replace(/^https?:\/\//,'').split('/')[0];
+    const problems=sendGate({subject:draft.subject,body:draft.source_body,verification:lead.verification,followUp:lead.emailStage==='Follow-up due'},
+      allowList({links:{...DEFAULT_LINKS,...workspace.document.outreachLinks},domains:[...OUR_DOMAINS,...MAILBOXES.map(m=>m.split('@')[1]),new URL(config.origin).hostname,site],recipient:draft.recipient,phones:address+' '+(env.OUTREACH_PHONE_NUMBERS||'')}));
+    if(problems.length)return json(res,409,{error:'Fix before sending: '+problems.join(' '),problems});
     const connected=checked(await db.from('creative_os_gmail_connections').select('email').eq('owner_id',owner).eq('email',mailbox).maybeSingle());if(!connected)throw Error('mailbox_disconnected');
     const suppressed=checked(await db.from('creative_os_suppressions').select('email').eq('owner_id',owner).eq('email',draft.recipient).maybeSingle());if(suppressed)throw Error('recipient_suppressed');
     const fingerprint=digest(JSON.stringify([lead.id,mailbox,draft.recipient,draft.subject,draft.source_body,address]));

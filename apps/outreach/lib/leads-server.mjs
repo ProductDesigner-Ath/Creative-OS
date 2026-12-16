@@ -3,12 +3,13 @@
 import {randomUUID} from 'node:crypto';
 import {serverDb, json, requireOwner} from './http-server.mjs';
 import {companyKey} from './pipeline.mjs';
-import {toSignals, reviewQueue, leadFor, pickContacts, sourceStats, domainOf, keyOf} from './prospects.mjs';
+import {toSignals, reviewQueue, leadFor, pickContacts, sourceStats, domainOf, keyOf, parseFilter, matchesFilter} from './prospects.mjs';
 import {prepareLead, claudeDrafter} from './prepare.mjs';
 import {hunterDomainSearch, hunterKeys, hunterVerify} from './hunter.mjs';
 import {arrangeQueue, runScreening} from './screening.mjs';
 import {checkEmail} from './email-checks.mjs';
 import {readSite} from './site-signals.mjs';
+import {findOnSite} from './site-people.mjs';
 import {resultsBy, sourceWeights, weeklyReport} from './results.mjs';
 
 const check = ({data, error}) => { if (error) throw Error('storage'); return data; };
@@ -93,15 +94,30 @@ async function workspaceDoc(db, owner) {
   return check(await db.from('creative_os_workspaces').select('document').eq('owner_id', owner).maybeSingle())?.document || {};
 }
 
-// Looks up contacts once when the company has a domain but nobody with an email. Lookup problems become warnings.
-async function ensureContacts(db, owner, company, contacts, env, fetcher) {
-  if (contacts.some(c => c.email) || !company.domain || !hunterKeys(env).length) return {contacts, warnings: []};
+// Saves found contacts for a company without overwriting anyone already stored.
+async function saveContacts(db, owner, company, found) {
+  const named = new Set((check(await db.from('creative_os_contacts').select('name').eq('owner_id', owner).eq('company_id', company.id)) || []).map(c => String(c.name).toLowerCase()).filter(Boolean));
+  const rows = found.filter(c => c.email || (c.name && !named.has(c.name.toLowerCase())));
+  if (rows.length) check(await db.from('creative_os_contacts').upsert(rows.map(c => ({...c, owner_id: owner, company_id: company.id})), {onConflict: 'owner_id,email', ignoreDuplicates: true}));
+  return check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', company.id)) || [];
+}
+
+// Looks up contacts once when the company has a domain but nobody with an email: first the company's own
+// site (free), then Hunter when a key is set and the site gave no address. Lookup problems become warnings.
+async function ensureContacts(db, owner, company, contacts, env, fetcher, people = findOnSite) {
+  if (contacts.some(c => c.email) || !company.domain) return {contacts, warnings: []};
+  const warnings = [];
+  let site = [];
+  try { site = await people(company.domain, fetcher); } catch { warnings.push('Could not read ' + company.domain + ' for names.'); }
+  if (site.some(c => c.email) || !hunterKeys(env).length) {
+    if (!site.length) return {contacts, warnings: [...warnings, 'The company site names nobody we can write to. Add a contact by hand or set HUNTER_API_KEY.']};
+    return {contacts: await saveContacts(db, owner, company, site), warnings};
+  }
   try {
-    const found = await hunterSearch(company.domain, env, fetcher);
-    if (found.length) check(await db.from('creative_os_contacts').upsert(found.map(c => ({...c, owner_id: owner, company_id: company.id})), {onConflict: 'owner_id,email', ignoreDuplicates: true}));
-    return {contacts: check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', company.id)) || [],
-      warnings: found.length ? [] : ['Hunter found no named contacts for ' + company.domain + '.']};
-  } catch (e) { return {contacts, warnings: [messages[e.message] || 'Contact lookup failed.']}; }
+    const found = [...site, ...await hunterSearch(company.domain, env, fetcher)];
+    return {contacts: found.length ? await saveContacts(db, owner, company, found) : contacts,
+      warnings: found.length ? warnings : [...warnings, 'Hunter found no named contacts for ' + company.domain + '.']};
+  } catch (e) { return {contacts: site.length ? await saveContacts(db, owner, company, site) : contacts, warnings: [...warnings, messages[e.message] || 'Contact lookup failed.']}; }
 }
 
 async function liveSignals(db, keys) {
@@ -110,7 +126,7 @@ async function liveSignals(db, keys) {
   return check(await query) || [];
 }
 
-export function createLeadsHandler({env = process.env, makeDb = serverDb, fetcher = fetch, now = () => Date.now(), drafter = claudeDrafter, screenDeps = {}, verify = checkEmail, site = readSite, emailVerifier = hunterVerify} = {}) {
+export function createLeadsHandler({env = process.env, makeDb = serverDb, fetcher = fetch, now = () => Date.now(), drafter = claudeDrafter, screenDeps = {}, verify = checkEmail, site = readSite, emailVerifier = hunterVerify, people = findOnSite} = {}) {
   return async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     let origin;
@@ -129,11 +145,15 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
     try {
       if (action === 'prospects') {
         const {signals, reviews, queue: all} = await ownerQueue(db, owner, now());
-        const {picks, queue, screenedOut} = arrangeQueue(all, await ownerScreens(db, owner));
+        const filter = parseFilter(req.query);
+        const filtered = filter.must.length || filter.not.length || filter.min;
+        const arranged = arrangeQueue(all, await ownerScreens(db, owner));
+        const keep = list => filtered ? list.filter(i => matchesFilter(i, filter)) : list;
+        const [picks, queue, screenedOut] = [keep(arranged.picks), keep(arranged.queue), keep(arranged.screenedOut)];
         const dismissed = reviews.filter(r => r.decision === 'dismissed').sort((a, b) => b.decided_at.localeCompare(a.decided_at)).slice(0, 100)
           .map(r => ({companyKey: r.company_key, company: signals.find(s => s.company_key === r.company_key)?.company || r.company_key, reason: r.reason, decidedAt: r.decided_at}));
         const runs = check(await db.from('creative_os_discovery_runs').select('*').order('started_at', {ascending: false}).limit(30));
-        return json(res, 200, {picks, queue: queue.slice(0, 200), total: all.length, screenedOut: screenedOut.slice(0, 100), dismissed, runs});
+        return json(res, 200, {picks, queue: queue.slice(0, 200), total: all.length, ...(filtered ? {filter, matched: picks.length + queue.length + screenedOut.length} : {}), screenedOut: screenedOut.slice(0, 100), dismissed, runs});
       }
       if (action === 'screen') {
         try { return json(res, 200, await screenOwner(db, owner, env, now(), screenDeps)); }
@@ -181,7 +201,7 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
             email: null, linkedin: '', source: 'SEC Form D', source_url: p.url, email_status: 'unverified'}))));
           contacts = check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', id)) || [];
         }
-        const looked = await ensureContacts(db, owner, company, contacts, env, fetcher);
+        const looked = await ensureContacts(db, owner, company, contacts, env, fetcher, people);
         const base = withSite(leadFor(company, signals, looked.contacts, randomUUID()), company.domain ? await site(company.domain, fetcher) : null);
         const prep = await prepareLead({lead: base, contacts: looked.contacts,
           document: await workspaceDoc(db, owner), draft: drafter(db, owner, env), verify, confirm: confirmer(db, owner, env, fetcher, emailVerifier)});
@@ -196,7 +216,7 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
           return json(res, 409, {error: 'This lead is past the first email.'});
         const found = lead.companyId && check(await db.from('creative_os_companies').select('*').eq('id', lead.companyId).eq('owner_id', owner).maybeSingle());
         let looked = {contacts: [], warnings: []};
-        if (found) looked = await ensureContacts(db, owner, found, check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', found.id)) || [], env, fetcher);
+        if (found) looked = await ensureContacts(db, owner, found, check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', found.id)) || [], env, fetcher, people);
         const domain = found?.domain || domainOf(lead.website || '');
         const prep = await prepareLead({lead: withSite(lead, domain ? await site(domain, fetcher) : null), contacts: looked.contacts, document, draft: drafter(db, owner, env), verify, confirm: confirmer(db, owner, env, fetcher, emailVerifier)});
         return json(res, 200, {lead: prep.lead, prepared: {kind: prep.kind, fit: prep.fit, warnings: [...looked.warnings, ...prep.warnings]}});
@@ -207,9 +227,11 @@ export function createLeadsHandler({env = process.env, makeDb = serverDb, fetche
         const domain = domainOf(body.website || '') || company.domain;
         if (!domain) return json(res, 400, {error: messages.domain_required});
         if (domain !== company.domain) check(await db.from('creative_os_companies').update({domain, updated_at: new Date(now()).toISOString()}).eq('id', company.id).eq('owner_id', owner));
-        const found = await hunterSearch(domain, env, fetcher);
-        if (found.length) check(await db.from('creative_os_contacts').upsert(found.map(c => ({...c, owner_id: owner, company_id: company.id})), {onConflict: 'owner_id,email', ignoreDuplicates: true}));
-        const contacts = check(await db.from('creative_os_contacts').select(CONTACT_FIELDS).eq('owner_id', owner).eq('company_id', company.id)) || [];
+        let site = [];
+        try { site = await people(domain, fetcher); } catch {}
+        if (!site.length && !hunterKeys(env).length) throw Error('hunter_setup');
+        const found = [...site, ...(hunterKeys(env).length ? await hunterSearch(domain, env, fetcher) : [])];
+        const contacts = await saveContacts(db, owner, company, found);
         return json(res, 200, {found: found.length, contacts});
       }
       if (action === 'contact') {

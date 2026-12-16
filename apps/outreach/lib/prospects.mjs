@@ -135,6 +135,25 @@ export function reviewQueue(signals, reviews = [], known = new Set(), now = Date
   }).sort((a, b) => kindRank[b.kind] - kindRank[a.kind] || b.score - a.score || String(b.firstSeen).localeCompare(String(a.firstSeen)));
 }
 
+// Filters the queue like a saved search: every "must" term present, no "not" term present, score at least "min".
+// Terms match a prospect's labels, written "kind:funding", "platform:yc", "offer:project", "service:brand identity",
+// "verdict:pick", or just the value ("funding").
+export function prospectLabels(item) {
+  const labels = new Set(['offer:' + item.offer, 'kind:' + item.kind]);
+  for (const s of item.signals || []) for (const [k, v] of [['kind', s.kind], ['platform', s.platform], ['service', s.service], ['offer', s.offer]]) if (v) labels.add(k + ':' + v);
+  if (item.screen?.verdict) labels.add('verdict:' + item.screen.verdict);
+  return [...labels].map(l => l.toLowerCase());
+}
+export function parseFilter(query = {}) {
+  const terms = v => String(v || '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean).slice(0, 20);
+  return {must: terms(query.must), not: terms(query.not), min: Math.max(0, Math.min(100, Number(query.min) || 0))};
+}
+export function matchesFilter(item, {must = [], not = [], min = 0} = {}) {
+  const labels = prospectLabels(item);
+  const has = t => labels.some(l => l === t || l.split(':').slice(1).join(':') === t);
+  return item.score >= min && must.every(has) && !not.some(has);
+}
+
 // Builds a Lead desk record for an accepted company. Stages stay manual labels.
 export function leadFor(company, signals, contacts, id) {
   const top = [...signals].sort((a, b) => kindRank[b.kind] - kindRank[a.kind] || b.score - a.score)[0];
@@ -144,7 +163,7 @@ export function leadFor(company, signals, contacts, id) {
   return {
     id, companyId: company.id, company: company.name, contact: person?.name || '', role: person?.role || '',
     email: person?.email || '', linkedin: person?.linkedin || '', website: company.domain ? 'https://' + company.domain : '',
-    verification: person ? (person.email_status === 'verified' ? 'Verified' : 'Unverified') : '',
+    verification: person ? (person.email_status === 'verified' ? 'Verified' : /guessed/.test(person.source || '') ? 'Guess' : 'Unverified') : '',
     source: top ? ({request: 'Public request', tender: 'Public tender', hiring: 'Hiring signal', funding: 'Funding signal', launch: 'Product launch'})[top.kind] + ' · ' + top.platform : 'Manual',
     offer: signals.some(s => s.offer === 'project' && s.kind !== 'hiring') || top?.offer === 'project' ? 'project' : 'subscription',
     listing: top?.url || '', opportunity: top?.title || '', market: top?.service || 'Unsorted',

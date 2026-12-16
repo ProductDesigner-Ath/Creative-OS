@@ -91,6 +91,7 @@ Add these **Production-only** environment variables to Vercel:
 | Variable | Purpose |
 | --- | --- |
 | OUTREACH_POSTAL_ADDRESS | Real sender postal address to display verbatim in every message footer; maximum 500 characters. Do not invent an address. |
+| OUTREACH_PHONE_NUMBERS | Optional. Phone numbers an email may contain, comma separated. The send check refuses any other number, and numbers in the postal address are always allowed. |
 | REVIEWED_SENDING_ENABLED | `true` to explicitly enable manual reviewed sends; absent/any other value keeps review/send endpoints disabled. |
 
 Redeploy after setting these. Keep the sending flag unset in previews. Do not send real leads as part of deployment validation. A later test send requires an explicitly selected recipient and reviewed content.
