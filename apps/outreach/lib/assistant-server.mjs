@@ -30,7 +30,7 @@ function validateReply(result){
  if(result.draft&&(typeof result.draft.subject!=='string'||!result.draft.subject.trim()||result.draft.subject.length>180||/[\r\n\x00-\x1f]/.test(result.draft.subject)||typeof result.draft.body!=='string'||Buffer.byteLength(result.draft.body)>10000))throw Error('provider_failed');return result;
 }
 export async function respond(input,env,fetcher=fetch){
- if(env.OPENAI_API_KEY===HELPER)return viaHelper(input,env);
+ if(env.OPENAI_API_KEY===HELPER)return viaHelper('codex',input,env);
  if(!env.OPENAI_API_KEY||!(env.ASSISTANT_MODEL||env.OUTREACH_DRAFT_MODEL))throw Error('not_configured');
  const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(45000),body:JSON.stringify({model:env.ASSISTANT_MODEL||env.OUTREACH_DRAFT_MODEL,store:false,max_output_tokens:3600,instructions,input,text:{format:{type:'json_schema',name:'studio_reply',strict:true,schema}}})});
  if(!response.ok)throw Error('provider_failed');const output=await response.json();
@@ -46,13 +46,13 @@ export function claudeContent(content){
  });
 }
 export async function respondClaude(input,env,fetcher=fetch){
- if(env.ANTHROPIC_API_KEY===HELPER)return viaHelper(input,env);
+ if(env.ANTHROPIC_API_KEY===HELPER)return viaHelper('claude',input,env);
  if(!env.ANTHROPIC_API_KEY||!env.ANTHROPIC_MODEL)throw Error('not_configured');
  const response=await fetcher('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':env.ANTHROPIC_API_KEY,'anthropic-version':'2023-06-01','Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(45000),body:JSON.stringify({model:env.ANTHROPIC_MODEL,max_tokens:3600,system:instructions,messages:input.map(m=>({role:m.role,content:claudeContent(m.content)})),output_config:{format:{type:'json_schema',schema}}})});
  if(!response.ok)throw Error('provider_failed');const output=await response.json();try{return validateReply(JSON.parse(output.content?.filter(x=>x.type==='text').map(x=>x.text).join('')));}catch{throw Error('provider_failed');}
 }
-async function viaHelper(input,env,run=runOnHelper){
- try{return validateReply(await run({system:instructions,schema,messages:input.map(m=>({role:m.role,content:claudeContent(m.content)}))},{env:{...process.env,...env}}));}
+async function viaHelper(engine,input,env,run=runOnHelper){
+ try{return validateReply(await run({engine,system:instructions,schema,messages:input.map(m=>({role:m.role,content:claudeContent(m.content)}))},{env:{...process.env,...env}}));}
  catch(e){throw Error(e.message==='helper_offline'?'helper_offline':'provider_failed');}
 }
 export function createAssistantHandler({env=process.env,makeDb=serverDb,generate=respond,generateClaude=respondClaude}={}){
@@ -139,7 +139,7 @@ export function createAssistantHandler({env=process.env,makeDb=serverDb,generate
   }
  }catch(e){
   if(turn)try{await db.rpc('fail_creative_os_assistant_turn',{p_owner:owner,p_conversation:turn.conversation,p_request:turn.request});}catch{}
-  const messages={helper_offline:'The Creative OS helper is not running. Start it on your computer or server, then try again.',server_setup:'Assistant server setup is incomplete.',storage_unavailable:'Assistant storage is unavailable. Apply the assistant migration and check server access.',connections_storage:'Apply migration 202611160003_ai_connections.sql to enable provider connections.',invalid_provider:'Choose OpenAI or Claude for chat.',not_configured:'Connect this chat provider and model in Studio → App bridges → AI connections.',provider_failed:'The assistant could not complete this response. Your message remains saved. No automatic retry was made.',invalid_scope:'This saved project or lead is unavailable. Reload your workspace.',conversation_missing:'This conversation is unavailable.',conversation_busy:'A response is still running. Wait before trying again.',conversation_full:'Start a new conversation; this one has reached its message limit.',memory_conflict:'Another device updated these notes. Reload the notes before saving.',invalid_file:'Choose a valid PDF, PNG, JPEG, WebP or UTF-8 text file, up to 5 MB.',file_limit:'This conversation has reached its attachment limit.',uploads_pending:'Recent uploads may still have active upload links. Wait two hours after the latest upload before deleting this conversation.',attachment_missing:'One or more attachments are unavailable in this conversation. Reattach them before sending.',invalid_input:'Check your message and selected files.',request_mismatch:'This message identifier was already used. Reload the conversation.'};
+  const messages={helper_offline:'The Creative OS helper is not running. Start it on your computer (npm run ai-helper), then try again.',server_setup:'Assistant server setup is incomplete.',storage_unavailable:'Assistant storage is unavailable. Apply the assistant migration and check server access.',connections_storage:'Apply migration 202611160003_ai_connections.sql to enable provider connections.',invalid_provider:'Choose OpenAI or Claude for chat.',not_configured:'Connect this chat provider and model in Studio → App bridges → AI connections.',provider_failed:'The assistant could not complete this response. Your message remains saved. No automatic retry was made.',invalid_scope:'This saved project or lead is unavailable. Reload your workspace.',conversation_missing:'This conversation is unavailable.',conversation_busy:'A response is still running. Wait before trying again.',conversation_full:'Start a new conversation; this one has reached its message limit.',memory_conflict:'Another device updated these notes. Reload the notes before saving.',invalid_file:'Choose a valid PDF, PNG, JPEG, WebP or UTF-8 text file, up to 5 MB.',file_limit:'This conversation has reached its attachment limit.',uploads_pending:'Recent uploads may still have active upload links. Wait two hours after the latest upload before deleting this conversation.',attachment_missing:'One or more attachments are unavailable in this conversation. Reattach them before sending.',invalid_input:'Check your message and selected files.',request_mismatch:'This message identifier was already used. Reload the conversation.'};
   return send(e.message==='not_configured'||e.message==='server_setup'||e.message==='storage_unavailable'?503:400,{error:messages[e.message]||'The assistant action failed. Reload to check the saved conversation before retrying.'});
  }
  };

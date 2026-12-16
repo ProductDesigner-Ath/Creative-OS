@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node services/local-bridge/server.mjs",
+    "ai-helper": "node --env-file-if-exists=.env.ai-helper services/ai-helper/helper.mjs",
     "test": "node --test tests/launch.test.mjs tests/bridge.test.mjs ae-spike/validate.test.mjs tests/mcp-server.test.mjs tests/scene-recipe.test.mjs tests/outreach.test.mjs",
     "inspect": "node services/local-bridge/client.mjs composition.getActive",
     "demo:retain": "node examples/retain-for-review.mjs",

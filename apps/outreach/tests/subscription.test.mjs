@@ -1,19 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHelperHandler,helperConnection,runOnHelper,HELPER} from '../lib/subscription-helper.mjs';
-import {resolveConnection} from '../lib/ai-connections.mjs';
+import {createHelperHandler,helperAllowed,runOnHelper,HELPER} from '../lib/subscription-helper.mjs';
 import {claudeBlocks,claudeArgs,claudeResult,config} from '../../../services/ai-helper/helper.mjs';
 
 const token='t'.repeat(40);
 const env={AI_HELPER_TOKEN:token,AI_SUBSCRIPTION_OWNER:'owner-1',SUPABASE_URL:'u',SUPABASE_SECRET_KEY:'k'};
-function reply(){const r={status:200,body:null,setHeader(){},status_(){}};return r;}
-const call=async(handler,req)=>{let out;await handler({query:{},method:'POST',headers:{},...req},{setHeader(){},status(c){out={code:c};return this;},json(b){out.body=b;},end(){}});return out;};
+const call=async(handler,req)=>{const res={setHeader(){},end(b){this.body=JSON.parse(b);}};await handler({query:{},method:'POST',headers:{},...req},res);return {code:res.statusCode,body:res.body};};
 
-test('only the named owner uses the helper',async()=>{
- assert.deepEqual(helperConnection('owner-1',env),{apiKey:HELPER,model:'subscription',source:'subscription'});
- assert.equal(helperConnection('someone-else',env),null);
- assert.equal(helperConnection('owner-1',{...env,AI_HELPER_TOKEN:''}),null);
- assert.equal((await resolveConnection({},'owner-1','anthropic',env)).apiKey,HELPER);
+test('only the named owner can use the helper',()=>{
+ assert.equal(helperAllowed('owner-1',env),true);
+ assert.equal(helperAllowed('someone-else',env),false);
+ assert.equal(helperAllowed('owner-1',{...env,AI_HELPER_TOKEN:''}),false);
 });
 
 test('runOnHelper returns the result and deletes the job',async()=>{
@@ -51,4 +48,12 @@ test('helper builds a tool-free Claude Code call and reads its structured output
  assert.deepEqual(claudeResult('noise\n{"type":"result","structured_output":{"reply":"x"}}\n'),{reply:'x'});
  assert.throws(()=>claudeResult('{"type":"result","is_error":true,"result":"Not logged in"}'),/Not logged in/);
  assert.throws(()=>config({}),/CREATIVE_OS_URL/);
+});
+
+test('a saved subscription choice routes to the helper only for the named owner',async()=>{
+ const {seal}=await import('../lib/gmail-server.mjs');const {resolveConnection}=await import('../lib/ai-connections.mjs');
+ const key=Buffer.alloc(32,7),e={...env,AI_CREDENTIAL_ENCRYPTION_KEY:key.toString('base64'),ANTHROPIC_API_KEY:'sk-fallback-key-123',ANTHROPIC_MODEL:'m'};
+ const db=owner=>({from:()=>({select:()=>({eq:()=>({eq:()=>({maybeSingle:async()=>({data:{credential:seal(HELPER,key,owner,'ai-provider:anthropic'),model:'subscription'}})})})})})});
+ assert.deepEqual(await resolveConnection(db('owner-1'),'owner-1','anthropic',e),{apiKey:HELPER,model:'subscription',source:'subscription'});
+ assert.equal((await resolveConnection(db('owner-2'),'owner-2','anthropic',e)).apiKey,'sk-fallback-key-123');
 });

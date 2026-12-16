@@ -8,9 +8,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 
 // A personal plan must only serve its owner, so only AI_SUBSCRIPTION_OWNER's requests use the helper.
-export const helperConnection=(owner,env)=>env.AI_HELPER_TOKEN&&env.AI_SUBSCRIPTION_OWNER&&owner===env.AI_SUBSCRIPTION_OWNER?{apiKey:HELPER,model:'subscription',source:'subscription'}:null;
+export const helperAllowed=(owner,env)=>!!(env.AI_HELPER_TOKEN&&env.AI_SUBSCRIPTION_OWNER&&owner===env.AI_SUBSCRIPTION_OWNER);
 
-// request: {system, messages:[{role, content: string | Anthropic content blocks}], schema}. Returns the parsed JSON reply.
+// request: {engine: 'claude'|'codex', system, messages:[{role, content: string | Anthropic content blocks}], schema}. Returns the parsed JSON reply.
 export async function runOnHelper(request,{env=process.env,makeDb=serverDb,waitMs=150000,claimMs=20000,interval=1500}={}){
  const db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY);
  const created=await db.from(table).insert({request}).select('id').single();if(created.error)throw Error('helper_unavailable');

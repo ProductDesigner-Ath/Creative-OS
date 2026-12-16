@@ -58,11 +58,11 @@ async function askCodex(request,cfg,cwd){
 
 export async function answer(request,cfg){
  const cwd=await mkdtemp(join(tmpdir(),'creative-os-ai-'));
- try{return await (cfg.engine==='codex'?askCodex:askClaude)(request,cfg,cwd);}finally{await rm(cwd,{recursive:true,force:true});}
+ try{return await ((request.engine||cfg.engine)==='codex'?askCodex:askClaude)(request,cfg,cwd);}finally{await rm(cwd,{recursive:true,force:true});}
 }
 
 export function config(env=process.env){
- const url=(env.CREATIVE_OS_URL||'').replace(/\/+$/,''),token=env.AI_HELPER_TOKEN||'',engine=env.AI_ENGINE||'claude';
+ const url=(env.CREATIVE_OS_URL||'').replace(/\/+$/,''),token=env.AI_HELPER_TOKEN||'',engine=env.AI_ENGINE||'claude';// engine is only the default: each request names claude or codex
  if(!/^https?:\/\//.test(url)||token.length<32||!['claude','codex'].includes(engine))throw Error('Set CREATIVE_OS_URL, AI_HELPER_TOKEN (32+ characters, the same as on Vercel) and AI_ENGINE=claude or codex.');
  return {url,token,engine,model:env.AI_MODEL||'',timeoutMs:140000,claudeBin:env.CLAUDE_BIN||(win?'claude.exe':'claude'),codexBin:env.CODEX_BIN||(win?'codex.exe':'codex')};
 }
@@ -74,7 +74,7 @@ async function call(cfg,action,body){
 }
 
 export async function main(cfg=config()){
- console.log(`Creative OS helper: answering ${cfg.url} with ${cfg.engine==='codex'?'Codex (ChatGPT plan)':'Claude Code (Claude plan)'}. Press Ctrl+C to stop.`);
+ console.log(`Creative OS helper: answering ${cfg.url} with Claude Code (Claude plan) and Codex (ChatGPT plan). Press Ctrl+C to stop.`);
  let wait=2000;
  for(;;){
   try{

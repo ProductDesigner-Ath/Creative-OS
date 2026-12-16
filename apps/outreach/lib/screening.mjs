@@ -34,7 +34,7 @@ export function screenInput(item) {
 }
 
 export async function screenWithClaude(items, {apiKey, model}, fetcher = fetch) {
-  if (apiKey === HELPER) return keepScreens(items, await runOnHelper({system: CRITERIA, schema: SCHEMA, messages: [{role: 'user', content: JSON.stringify(items.map(screenInput))}]}).catch(() => { throw Error('screen_failed'); }));
+  if (apiKey === HELPER) return keepScreens(items, await runOnHelper({engine: 'claude', system: CRITERIA, schema: SCHEMA, messages: [{role: 'user', content: JSON.stringify(items.map(screenInput))}]}).catch(() => { throw Error('screen_failed'); }));
   const response = await fetcher('https://api.anthropic.com/v1/messages', {method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
     headers: {'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json'},
     body: JSON.stringify({model, max_tokens: 3000, system: CRITERIA, output_config: {format: {type: 'json_schema', schema: SCHEMA}},
