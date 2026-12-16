@@ -10,6 +10,15 @@ export function classifyReply(snippet){
  return 'Needs review';
 }
 
+export const REPLY_TYPES=['interested','proposal','not_now','wrong_person','declined','opt_out','out_of_office','unclear'];
+// Word-match fallback when Claude is not connected. Anything unclear is left for the owner.
+export function replyType(snippet){
+ const text=String(snippet||'').split(/On .*wrote:|-----Original Message-----/i)[0];
+ if(/\b(not the right person|wrong person|no longer (work|with)|not responsible for|reach out to|contact (my colleague|our))\b/i.test(text))return 'wrong_person';
+ if(/\b(proposal|quote|estimate|send (me |us )?(your )?(rates|pricing))\b/i.test(text) && !/\bnot interested\b/i.test(text))return 'proposal';
+ return {'Opt-out · suppress contact':'opt_out','Out of office':'out_of_office',Declined:'declined',Later:'not_now',Interested:'interested'}[classifyReply(text)]||'unclear';
+}
+
 export async function domainHealth(domain,lookup=resolveTxt){
  async function records(name,pattern){
   try{

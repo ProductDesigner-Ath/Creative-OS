@@ -32,3 +32,10 @@ export function localTime(iso) {
   if (!iso || !Number.isFinite(time.getTime())) return '';
   return new Date(time.getTime()-time.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
+
+// The 15-minute event was renamed from sataview to satavue; a saved old link is read as the new one.
+export const BOOKING_LINK='https://cal.com/satavue/15min';
+export function bookingLink(document={}){
+  const saved=document.outreachLinks?.booking;
+  return !saved||/^https:\/\/cal\.com\/sataview\//.test(saved)?BOOKING_LINK:saved;
+}

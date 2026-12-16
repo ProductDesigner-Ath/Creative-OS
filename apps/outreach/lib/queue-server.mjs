@@ -1,7 +1,9 @@
 import {buildReview} from './warmup-review.mjs';
 import {campaign,dashboard,prepareTests,recipients,savedPreview} from './warmup.mjs';
 import {internalCheck} from './internal-checks.mjs';
-import {domainHealth,classifyReply} from './intelligence.mjs';
+import {domainHealth,REPLY_TYPES} from './intelligence.mjs';
+import {latestReply,sortReply,recordReply,replyLabel} from './replies.mjs';
+import {autoEnrol} from './auto-followups.mjs';
 import {publicFeed} from './public-posts.mjs';
 import {findMarketing,researchBrief} from './research.mjs';
 import {approvedItems,threadHeaders} from './followups.mjs';
@@ -55,7 +57,7 @@ export async function inspectRecipient(token,row){
  return 'clear';
 }
 async function submit(token,row){const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({raw:mimeMessage(row),threadId:row.threadId}),signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('send_unknown');const value=await r.json();if(typeof value.id!=='string'||!value.id)throw Error('send_unknown');return value.id;}
-export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=authorize,inspect=inspectRecipient,deliver=submit,draft=generateDraft,now=()=>new Date()}={}){
+export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=authorize,inspect=inspectRecipient,deliver=submit,draft=generateDraft,classify=sortReply,writeFollowup=claudeDraft,now=()=>new Date()}={}){
  return async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');
   let config;
@@ -67,9 +69,9 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     config={origin:url.origin};
    }else config=settings(env);
   } catch {return json(res,503,{error:'Server setup is incomplete.'});}
-  const action=req.query?.action==='discovery-evening'?'discovery-tick':req.query?.action;if(!['warmup-review','warmup','warmup-setup','status','history','drafting-status','draft','slot','schedule','settings','reply-review','domain-health','discovery-evening','signals','brief','enrich','cancel','enrol','tick','reply-tick','discover','discovery-tick'].includes(action))return json(res,404,{error:'Not found.'});
+  const action=req.query?.action==='discovery-evening'?'discovery-tick':req.query?.action;if(!['warmup-review','warmup','warmup-setup','status','history','drafting-status','draft','slot','schedule','settings','reply-review','domain-health','discovery-evening','signals','brief','enrich','cancel','enrol','tick','reply-tick','discover','discovery-tick','replies','alerts','reply-type','alerts-read'].includes(action))return json(res,404,{error:'Not found.'});
   const daily=action==='discovery-tick' && req.method==='GET';
-  if(!daily && req.method!==(['status','history','drafting-status'].includes(action)?'GET':'POST'))return json(res,405,{error:'Method not allowed.'});
+  if(!daily && req.method!==(['status','history','drafting-status','replies','alerts'].includes(action)?'GET':'POST'))return json(res,405,{error:'Method not allowed.'});
   const db=makeDb(env.SUPABASE_URL,env.SUPABASE_SECRET_KEY);
   try{
    if(action==='reply-tick'){
@@ -78,8 +80,14 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     if(!original)return json(res,200,{state:'idle'});
     const connection=check(await db.from('creative_os_gmail_connections').select('*').eq('owner_id',original.owner_id).eq('email',original.mailbox).single());
     if(!connection.scopes.includes(READ_SCOPE)) throw Error('reply_permission_required');
-    const result=await inspect(await getToken(connection,env),{...original,approved_at:original.attempted_at});
-    if(result==='replied')check(await db.from('creative_os_reply_holds').upsert({owner_id:original.owner_id,lead_id:original.lead_id},{onConflict:'owner_id,lead_id'}));
+    const token=await getToken(connection,env);
+    const result=await inspect(token,{...original,approved_at:original.attempted_at});
+    if(result==='replied'){
+     check(await db.from('creative_os_reply_holds').upsert({owner_id:original.owner_id,lead_id:original.lead_id},{onConflict:'owner_id,lead_id'}));
+     // Sorting never undoes the hold: a failure leaves the reply unsorted for the owner to check.
+     try{const reply=await latestReply(gmail,token,original);await recordReply(db,{owner:original.owner_id,lead:original.lead_id,recipient:original.recipient,reply,sorted:await classify(db,original.owner_id,env,reply.snippet)});}
+     catch(e){console.error('reply_sort',e.message);}
+    }
     if(result==='hard_bounce')check(await db.rpc('suppress_creative_os_contact',{p_owner:original.owner_id,p_email:original.recipient,p_reason:'Bounced'}));
     return json(res,200,{state:result});
    }
@@ -101,6 +109,11 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     check(await db.rpc('expire_creative_os_queue'));
     const q=check(await db.rpc('next_creative_os_scheduled'));
     if(!q){
+     // Follow-ups need no review: enrol one sent first email per idle tick.
+     if(env.FOLLOWUP_SENDING_ENABLED==='true'){
+      const enrol=await autoEnrol({db,env,now:now().getTime(),allowed:m=>allowedScheduledRecipient(env,m),write:(owner,evidence,doc,step)=>writeFollowup(db,owner,env,evidence,doc,step)});
+      if(enrol.state!=='idle'){console.info('auto_enrol',enrol.state,enrol.reason||'');return json(res,200,{state:'auto_'+enrol.state,reason:enrol.reason});}
+     }
      const state=await internalCheck({db,env,now:now(),inspect,getToken,deliver,allowed:allowedScheduledRecipient});
      if(state!=='idle')console.info('internal_delivery_check',state);
      return json(res,200,{state});
@@ -188,14 +201,23 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     if(!row?.provider_id||!MAILBOXES.includes(row.mailbox))return json(res,404,{error:'Sent thread unavailable.'});
     const connection=check(await db.from('creative_os_gmail_connections').select('*').eq('owner_id',owner).eq('email',row.mailbox).maybeSingle());
     if(!connection?.scopes?.includes(READ_SCOPE))return json(res,403,{error:'Enable reply checks in Mailboxes.'});
-    const token=await getToken(connection,env);
-    const original=await gmail(token,'messages/'+encodeURIComponent(row.provider_id)+'?format=minimal&fields=threadId');
-    const thread=await gmail(token,'threads/'+encodeURIComponent(original.threadId)+'?format=full&fields=messages(id,internalDate,snippet,payload/headers)');
-    const reply=thread.messages?.filter(m=>{
-      const from=m.payload?.headers?.find(h=>h.name.toLowerCase()==='from')?.value||'';
-      return Number(m.internalDate)>Date.parse(row.attempted_at) && (from.match(/<([^<>]+)>$/)?.[1]||from).trim().toLowerCase()===row.recipient.toLowerCase();
-    }).at(-1);
-    return json(res,200,{category:reply?classifyReply(reply.snippet):'No matching reply in this thread',thread:original.threadId,mailbox:row.mailbox});
+    const reply=await latestReply(gmail,await getToken(connection,env),row);
+    return json(res,200,{category:reply.at?replyLabel((await classify(db,owner,env,reply.snippet)).category):'No matching reply in this thread',thread:reply.threadId,mailbox:row.mailbox});
+   }
+   if(action==='replies')return json(res,200,{replies:check(await db.from('creative_os_reply_holds').select('lead_id,category,classified_by,snippet,replied_at,corrected_at,recorded_at').eq('owner_id',owner).order('recorded_at',{ascending:false}).limit(200))});
+   if(action==='alerts')return json(res,200,{alerts:check(await db.from('creative_os_alerts').select('id,kind,lead_id,email,title,body,created_at,read_at').eq('owner_id',owner).order('created_at',{ascending:false}).limit(50))});
+   if(action==='alerts-read'){check(await db.from('creative_os_alerts').update({read_at:now().toISOString()}).eq('owner_id',owner).is('read_at',null));return json(res,200,{read:true});}
+   if(action==='reply-type'){
+    const {leadId,category}=req.body||{};
+    if(typeof leadId!=='string'||!REPLY_TYPES.includes(category))return json(res,400,{error:'Choose a reply type.'});
+    const saved=check(await db.from('creative_os_reply_holds').update({category,classified_by:'owner',corrected_at:now().toISOString()}).eq('owner_id',owner).eq('lead_id',leadId).select('lead_id'));
+    if(!saved.length)return json(res,404,{error:'No reply is recorded for this lead.'});
+    if(category==='opt_out'){
+     const workspace=check(await db.from('creative_os_workspaces').select('document').eq('owner_id',owner).maybeSingle());
+     const email=workspace?.document?.leads?.find(l=>l.id===leadId)?.email?.trim().toLowerCase();
+     if(email)check(await db.rpc('suppress_creative_os_contact',{p_owner:owner,p_email:email,p_reason:'Unsubscribed'}));
+    }
+    return json(res,200,{category});
    }
    if(action==='signals')return json(res,200,await publicFeed(db,req.body?.refresh===true));
    if(action==='enrich'||action==='brief'){

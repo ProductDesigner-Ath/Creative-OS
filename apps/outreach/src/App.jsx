@@ -5,6 +5,7 @@ import OverviewCards from './OverviewCards.jsx';
 import Performance from './Performance.jsx';
 import Discover from './Discover.jsx';
 import {Bookings,useBookings} from './Bookings.jsx';
+import {usePipelineSync} from './usePipelineSync.js';
 import Sequences from './Sequences.jsx';
 import {Attention,Pipeline,Knowledge} from './Pipeline.jsx';
 import {localTime,companyKey,upcoming} from '../lib/pipeline.mjs';
@@ -58,6 +59,7 @@ export default function App({cloudData,onPersist,accountEmail,onSignOut,gmailCli
  function openAssistant(){if(dirty){notify('Save your lead edits before opening Assistant.','warning');return;}setRecord(null);setAssistantOpen(true);}
  const [data,setData]=useState(()=>cloudData||load()),[view,setView]=useState(()=>{const params=new URLSearchParams(location.search),requested=params.get('view');return params.has('gmail')?'mailboxes':['today','discover','companies','knowledge','attention','meetings','studio','projects','bridges','references','leads','emails','mailboxes'].includes(requested)?requested:'leads';}),[mode,setMode]=useState(()=>{try{return localStorage.getItem(KEY+'-view')==='board'?'board':'table';}catch{return 'table';}}),[page,setPage]=useState(0),[query,setQuery]=useState(''),[market,setMarket]=useState(''),[stage,setStage]=useState(''),[emailFilter,setEmailFilter]=useState(''),[tagFilter,setTagFilter]=useState(''),[selection,setSelection]=useState([]),[theme,setTheme]=useState(initialTheme),[record,setRecord]=useState(null),[dirty,setDirty]=useState(false),[discardHint,setDiscardHint]=useState(false),[modal,setModal]=useState(null),[toast,setToast]=useState(''),[storageError,setStorageError]=useState(''),[formError,setFormError]=useState(''),[csv,setCSV]=useState(''),[preview,setPreview]=useState(null),[removeSamples,setRemoveSamples]=useState(false),[studioDraft,setStudioDraft]=useState(null),[selectedProject,setSelectedProject]=useState(null),[newTask,setNewTask]=useState(''),[projectSection,setProjectSection]=useState('overview'),[referenceNote,setReferenceNote]=useState(''),[profileOpen,setProfileOpen]=useState(false),[sidebarCollapsed,setSidebarCollapsed]=useState(false);
  const dataRef=useRef(data);dataRef.current=data;
+ usePipelineSync(cloud?gmailClient:null,data,commit);
  const setupRequest=useRef(null);
  useEffect(()=>{
    if(!gmailClient || !cloudData || cloudData.internalTestsDecember2026 ||

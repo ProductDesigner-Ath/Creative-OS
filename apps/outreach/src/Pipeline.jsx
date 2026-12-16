@@ -6,7 +6,7 @@ import {Input} from '@/components/ui/input';
 import {Textarea} from '@/components/ui/textarea';
 import {Card} from '@/components/ui/card';
 import {NativeSelect,NativeSelectOption} from '@/components/ui/native-select';
-import {attentionReason,companies,upcoming} from '../lib/pipeline.mjs';
+import {attentionReason,bookingLink,companies,upcoming} from '../lib/pipeline.mjs';
 import './pipeline.css';
 
 const time = lead => new Date(lead.meetingAt).toLocaleString(undefined,{
@@ -116,7 +116,7 @@ export function Knowledge({data,commit}){
     }}>
       <h2>Outreach links</h2>
       <label>Website or portfolio URL<Input name="portfolio" type="url" pattern="https://.+" placeholder="https://" defaultValue={data.outreachLinks?.portfolio??'https://satavue.com/'}/></label>
-      <label>Meeting booking URL<Input name="booking" type="url" pattern="https://.+" placeholder="https://cal.com/…" defaultValue={data.outreachLinks?.booking??'https://cal.com/sataview/15min'}/></label>
+      <label>Meeting booking URL<Input name="booking" type="url" pattern="https://.+" placeholder="https://cal.com/…" defaultValue={bookingLink(data)}/></label>
       <Button>Save links</Button>
     </form></Card>
     {edits.length>0 && <Card className="panel">
