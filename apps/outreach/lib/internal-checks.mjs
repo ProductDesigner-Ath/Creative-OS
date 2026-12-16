@@ -11,7 +11,7 @@ function data(result) {
 }
 
 export async function internalCheck({db,env,now,inspect,getToken,deliver,allowed,loadCampaign=campaign}) {
-  if(env.AUTOMATED_SENDING_ENABLED !== 'internal' || !env.INTERNAL_CHECK_IDS) return 'idle';
+  if(!['internal','true'].includes(env.AUTOMATED_SENDING_ENABLED) || !env.INTERNAL_CHECK_IDS) return 'idle';
   const date=localDate(now);
   if(date<firstDay || date>lastDay || now.getUTCHours()*60+now.getUTCMinutes()<210 ||
     now.getUTCHours()*60+now.getUTCMinutes()>=690) return 'idle';

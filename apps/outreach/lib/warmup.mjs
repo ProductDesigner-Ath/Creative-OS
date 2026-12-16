@@ -8,7 +8,7 @@ import {normalizeLead} from '../model.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const dayMs = 86400000;
 export const firstDay = '2026-12-10';
-export const lastDay = '2026-12-28';
+export const lastDay = '2026-12-31';
 export const localDate = time => new Date(+time+330*60000).toISOString().slice(0,10);
 const read = result => {
   if(result.error) throw Error('warmup_storage');
@@ -66,7 +66,7 @@ export function schedule(date,pool){
 }
 
 export async function campaign(db,env,owner){
-  if(!env.INTERNAL_CHECK_IDS || env.AUTOMATED_SENDING_ENABLED!=='internal') return null;
+  if(!env.INTERNAL_CHECK_IDS || !['internal','true'].includes(env.AUTOMATED_SENDING_ENABLED)) return null;
   const ids=env.INTERNAL_CHECK_IDS.split(',');
   let query=db.from('creative_os_outbox').select('owner_id,lead_id,recipient,mailbox,provider_id,subject,source_body')
     .in('provider_id',ids).eq('status','sent');

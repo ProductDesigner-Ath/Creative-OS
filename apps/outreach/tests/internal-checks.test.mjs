@@ -9,7 +9,7 @@ const pool=['one@gmail.com','two@gmail.com','three@gmail.com','four@gmail.com','
 
 test('bounded schedule rotates recipients, protects opt-outs and preserves spacing',()=>{
   assert.deepEqual(schedule('2026-12-09',pool),[]);
-  assert.deepEqual(schedule('2026-12-29',pool),[]);
+  assert.deepEqual(schedule('2027-01-01',pool),[]);
   const first=schedule('2026-12-10',pool);
   assert.deepEqual(first.map(i=>i.minute),[619,929]);
   assert.ok(first.every(i=>['three@gmail.com','four@gmail.com','five@gmail.com'].includes(i.recipient)));
@@ -71,6 +71,12 @@ test('daily reservation prevents duplicate submissions and respects the configur
   assert.equal(await internalCheck(options),'idle');
   assert.equal(state.sent,1);
   assert.equal(state.settings.daily_limit,15);
+});
+test('warm-up keeps running after real sending is switched on',async()=>{
+  const {state,options}=scenario();
+  options.env.AUTOMATED_SENDING_ENABLED='true';
+  assert.equal(await internalCheck(options),'sent');
+  assert.equal(state.sent,1);
 });
 test('pause, suppression, reply, failed delivery and recipient restrictions stop delivery',async()=>{
   for(const reason of ['paused','blocked','replied','hard_bounce','outside']){
