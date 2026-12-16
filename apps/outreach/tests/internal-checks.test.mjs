@@ -9,7 +9,7 @@ const pool=['one@gmail.com','two@gmail.com','three@gmail.com','four@gmail.com','
 
 test('bounded schedule rotates recipients, protects opt-outs and preserves spacing',()=>{
   assert.deepEqual(schedule('2026-12-09',pool),[]);
-  assert.deepEqual(schedule('2027-01-05',pool),[]);
+  assert.deepEqual(schedule('2027-01-01',pool),[]);
   const first=schedule('2026-12-10',pool);
   assert.deepEqual(first.map(i=>i.minute),[619,929]);
   assert.ok(first.every(i=>['three@gmail.com','four@gmail.com','five@gmail.com'].includes(i.recipient)));

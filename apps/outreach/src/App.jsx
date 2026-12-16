@@ -61,7 +61,7 @@ export default function App({cloudData,onPersist,accountEmail,onSignOut,gmailCli
  const setupRequest=useRef(null);
  useEffect(()=>{
    if(!gmailClient || !cloudData || cloudData.internalTestsDecember2026 ||
-      Date.now()>=Date.parse('2027-01-04T11:30:00Z'))return;
+      Date.now()>=Date.parse('2026-12-31T11:30:00Z'))return;
    let active=true;
    setupRequest.current ??= requestTests(gmailClient,'warmup-setup',{});
    setupRequest.current.then(async result=>{
