@@ -1,0 +1,402 @@
+/*
+ * Tailwind v4 bridge for the Creative OS tokens.
+ * Import order in an app stylesheet:
+ *   @import "tailwindcss";
+ *   @import "<path>/packages/ui/theme.css";
+ *   @source "<path>/packages/ui/src";
+ *
+ * Utility naming (Tailwind shares one --color-* namespace, so families are prefixed):
+ *   backgrounds  bg-canvas, bg-surface, bg-surface-raised, bg-input, bg-hover …
+ *   text         text-fg-primary, text-fg-secondary, text-fg-tertiary, text-fg-muted …
+ *   borders      border-line-default, border-line-subtle, border-line-strong …
+ *   brand/status bg-brand, text-brand-text, bg-success-subtle, text-error …
+ *   type         text-h3, text-body-md, text-label-md, text-caption, text-numeric-lg …
+ *   radius       rounded-sm/md/lg/xl/2xl, rounded-nav, rounded-card, rounded-control
+ *   shadows      shadow-bevel-primary, shadow-glow-brand, shadow-focus, shadow-lg …
+ */
+@import "./tokens.css";
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: var(--co-neutral-0);
+  --color-black: var(--co-neutral-1000);
+
+  /* backgrounds */
+  --color-app: var(--co-bg-app);
+  --color-canvas: var(--co-bg-canvas);
+  --color-sidebar: var(--co-bg-sidebar);
+  --color-panel: var(--co-bg-panel);
+  --color-surface: var(--co-bg-surface);
+  --color-surface-raised: var(--co-bg-surface-raised);
+  --color-surface-sunken: var(--co-bg-surface-sunken);
+  --color-input: var(--co-bg-input);
+  --color-hover: var(--co-bg-hover);
+  --color-active: var(--co-bg-active);
+  --color-selected: var(--co-bg-selected);
+  --color-overlay: var(--co-bg-overlay);
+  --color-inverse: var(--co-bg-inverse);
+  --color-auth: var(--co-bg-auth);
+
+  /* text */
+  --color-fg-primary: var(--co-text-primary);
+  --color-fg-secondary: var(--co-text-secondary);
+  --color-fg-tertiary: var(--co-text-tertiary);
+  --color-fg-disabled: var(--co-text-disabled);
+  --color-fg-muted: var(--co-text-muted);
+  --color-fg-label: var(--co-text-label);
+  --color-fg-placeholder: var(--co-text-placeholder);
+  --color-fg-inverse: var(--co-text-inverse);
+  --color-fg-link: var(--co-text-link);
+  --color-fg-on-brand: var(--co-text-on-brand);
+  --color-fg-nav: var(--co-nav-text);
+  --color-fg-nav-hover: var(--co-nav-text-hover);
+
+  /* icons */
+  --color-icon-primary: var(--co-icon-primary);
+  --color-icon-secondary: var(--co-icon-secondary);
+  --color-icon-tertiary: var(--co-icon-tertiary);
+  --color-icon-brand: var(--co-icon-brand);
+
+  /* borders */
+  --color-line-subtle: var(--co-border-subtle);
+  --color-line-default: var(--co-border-default);
+  --color-line-strong: var(--co-border-strong);
+  --color-line-highlight: var(--co-border-highlight);
+  --color-line-focus: var(--co-border-focus);
+  --color-line-input: var(--co-border-input);
+
+  /* brand */
+  --color-brand: var(--co-brand);
+  --color-brand-hover: var(--co-brand-hover);
+  --color-brand-pressed: var(--co-brand-pressed);
+  --color-brand-subtle: var(--co-brand-subtle);
+  --color-brand-text: var(--co-brand-text);
+  --color-brand-border: var(--co-brand-border);
+  --color-brand-pill: var(--co-brand-pill-bg);
+  --color-brand-pill-border: var(--co-brand-pill-border);
+  --color-brand-pill-text: var(--co-brand-pill-text);
+
+  /* actions */
+  --color-action-primary: var(--co-action-primary);
+  --color-action-primary-pressed: var(--co-action-primary-pressed);
+  --color-action-on-primary: var(--co-action-on-primary);
+  --color-action-on-primary-hover: var(--co-action-on-primary-hover);
+  --color-action-secondary: var(--co-action-secondary);
+  --color-action-secondary-hover: var(--co-action-secondary-hover);
+  --color-action-secondary-focus: var(--co-action-secondary-focus);
+  --color-action-secondary-disabled: var(--co-action-secondary-disabled);
+  --color-action-disabled: var(--co-action-disabled);
+  --color-action-on-disabled: var(--co-action-on-disabled);
+
+  /* status */
+  --color-success: var(--co-success);
+  --color-success-subtle: var(--co-success-subtle);
+  --color-success-border: var(--co-success-border);
+  --color-warning: var(--co-warning);
+  --color-warning-subtle: var(--co-warning-subtle);
+  --color-warning-border: var(--co-warning-border);
+  --color-error: var(--co-error);
+  --color-error-subtle: var(--co-error-subtle);
+  --color-error-border: var(--co-error-border);
+  --color-error-strong: var(--co-error-strong);
+  --color-info: var(--co-info);
+  --color-info-subtle: var(--co-info-subtle);
+  --color-info-border: var(--co-info-border);
+
+  /* data viz */
+  --color-chart-1: var(--co-chart-1);
+  --color-chart-2: var(--co-chart-2);
+  --color-chart-3: var(--co-chart-3);
+  --color-chart-4: var(--co-chart-4);
+  --color-chart-5: var(--co-chart-5);
+  --color-chart-6: var(--co-chart-6);
+  --color-chart-muted: var(--co-chart-bar-muted);
+  --color-chart-neutral: var(--co-chart-bar-neutral);
+  --color-chart-off: var(--co-chart-dot-off);
+
+  /* priority tags (light pills on dark) */
+  --color-priority-high-bg: var(--co-red-50);
+  --color-priority-high-fg: var(--co-red-700);
+  --color-priority-medium-bg: var(--co-amber-50);
+  --color-priority-medium-fg: var(--co-amber-700);
+  --color-priority-low-bg: var(--co-blue-50);
+  --color-priority-low-fg: var(--co-blue-700);
+
+  /* fonts */
+  --font-sans: var(--co-font-sans);
+  --font-mono: var(--co-font-mono);
+
+  /* radius */
+  --radius-*: initial;
+  --radius-none: 0px;
+  --radius-xs: var(--co-radius-xs);
+  --radius-sm: var(--co-radius-sm);
+  --radius-md: var(--co-radius-md);
+  --radius-control: var(--co-radius-control);
+  --radius-nav: var(--co-radius-nav);
+  --radius-lg: var(--co-radius-lg);
+  --radius-xl: var(--co-radius-xl);
+  --radius-2xl: var(--co-radius-2xl);
+  --radius-card: var(--co-radius-card);
+  --radius-3xl: var(--co-radius-3xl);
+  --radius-full: var(--co-radius-full);
+
+  /* shadows */
+  --shadow-*: initial;
+  --shadow-xs: var(--co-shadow-xs);
+  --shadow-sm: var(--co-shadow-sm);
+  --shadow-md: var(--co-shadow-md);
+  --shadow-lg: var(--co-shadow-lg);
+  --shadow-xl: var(--co-shadow-xl);
+  --shadow-card: var(--co-shadow-card);
+  --shadow-input: var(--co-shadow-input);
+  --shadow-bevel-primary: var(--co-shadow-bevel-primary);
+  --shadow-bevel-secondary: var(--co-shadow-bevel-secondary);
+  --shadow-glow-brand: var(--co-shadow-glow-brand);
+  --shadow-focus: var(--co-shadow-focus);
+  --shadow-focus-error: var(--co-shadow-focus-error);
+  --shadow-inner-top: var(--co-shadow-inner-top);
+  --shadow-nav-active: var(--co-shadow-nav-active);
+
+  /* type scale = Figma text styles (size / line-height / tracking / weight) */
+  --text-*: initial;
+  --text-display-xl: 48px;
+  --text-display-xl--line-height: 56px;
+  --text-display-xl--letter-spacing: -1.2px;
+  --text-display-xl--font-weight: 600;
+  --text-display-lg: 36px;
+  --text-display-lg--line-height: 44px;
+  --text-display-lg--letter-spacing: -0.8px;
+  --text-display-lg--font-weight: 600;
+  --text-h1: 30px;
+  --text-h1--line-height: 38px;
+  --text-h1--letter-spacing: -0.6px;
+  --text-h1--font-weight: 600;
+  --text-h2: 24px;
+  --text-h2--line-height: 32px;
+  --text-h2--letter-spacing: -0.4px;
+  --text-h2--font-weight: 600;
+  --text-h3: 20px;
+  --text-h3--line-height: 28px;
+  --text-h3--letter-spacing: -0.2px;
+  --text-h3--font-weight: 600;
+  --text-h4: 18px;
+  --text-h4--line-height: 26px;
+  --text-h4--font-weight: 500;
+  --text-auth-title: 26px;
+  --text-auth-title--line-height: 30px;
+  --text-auth-title--letter-spacing: -0.26px;
+  --text-auth-title--font-weight: 500;
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 24px;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 20px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 20px;
+  --text-label-md: 14px;
+  --text-label-md--line-height: 20px;
+  --text-label-md--font-weight: 500;
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 16px;
+  --text-label-sm--font-weight: 500;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-badge: 11px;
+  --text-badge--line-height: 14px;
+  --text-badge--letter-spacing: 0.11px;
+  --text-badge--font-weight: 500;
+  --text-button-md: 14px;
+  --text-button-md--line-height: 20px;
+  --text-button-md--font-weight: 500;
+  --text-button-sm: 13px;
+  --text-button-sm--line-height: 20px;
+  --text-button-sm--font-weight: 500;
+  --text-numeric-lg: 30px;
+  --text-numeric-lg--line-height: 38px;
+  --text-numeric-lg--letter-spacing: -0.4px;
+  --text-numeric-lg--font-weight: 500;
+  --text-numeric-md: 20px;
+  --text-numeric-md--line-height: 28px;
+  --text-numeric-md--font-weight: 500;
+  --text-mono-md: 13px;
+  --text-mono-md--line-height: 20px;
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 16px;
+  --text-axis: 10px;
+  --text-axis--line-height: 13px;
+
+  --ease-out: var(--co-ease-out);
+  --width-sidebar: var(--co-sidebar-width);
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--co-bg-canvas);
+    color: var(--co-text-primary);
+    font-family: var(--co-font-sans);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  *,
+  ::before,
+  ::after {
+    border-color: var(--co-border-default);
+  }
+  :focus-visible {
+    outline: none;
+  }
+  ::selection {
+    background: var(--co-alpha-orange-40);
+  }
+}
+
+@layer components {
+  /* Gradient hairline drawn on a pseudo element so translucent fills stay clean. */
+  .co-bevel {
+    position: relative;
+    isolation: isolate;
+  }
+  .co-bevel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: var(--co-bevel-width, 1px);
+    background: var(--co-bevel-stroke);
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+  .co-bevel[data-accent="true"]::before,
+  .co-bevel:hover:not(:disabled)[data-accent-hover="true"]::before {
+    background: var(--co-bevel-stroke-brand);
+  }
+  .co-card {
+    background: var(--co-card-fill);
+    border: 1px solid var(--co-border-default);
+    border-radius: var(--co-radius-card);
+  }
+  .co-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--co-alpha-white-12) transparent;
+  }
+
+  /* ── Micro-interactions (transform/opacity only) ─────────── */
+
+  /* Press: every tappable control dips 3% on press. */
+  .co-press {
+    transition-property: background-color, color, box-shadow, transform, opacity;
+    transition-duration: var(--co-duration-base);
+    transition-timing-function: var(--co-ease-out);
+  }
+  .co-press:active:not(:disabled) {
+    transform: scale(0.97);
+    transition-duration: 80ms;
+  }
+
+  /* Shine: a soft highlight sweeps across solid buttons on hover. */
+  .co-shine {
+    overflow: hidden;
+  }
+  .co-shine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+    transform: translateX(-120%);
+    pointer-events: none;
+  }
+  .co-shine:hover:not(:disabled)::after {
+    transform: translateX(120%);
+    transition: transform 700ms var(--co-ease-out);
+  }
+
+  /* Card hover: border lifts, sheen brightens. */
+  .co-card-interactive {
+    transition: border-color var(--co-duration-base) var(--co-ease-out), transform 260ms var(--co-ease-out);
+  }
+  .co-card-interactive:hover {
+    border-color: var(--co-alpha-white-12);
+  }
+
+  /* Popovers (Radix data-state): fade + scale from the trigger. */
+  .co-pop[data-state="open"] {
+    animation: co-pop-in 160ms var(--co-ease-out);
+  }
+  .co-pop[data-state="closed"] {
+    animation: co-pop-out 110ms ease-in forwards;
+  }
+
+  /* Live dot ping (notifications, connected status). */
+  .co-ping::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: inherit;
+    animation: co-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  /* Auth portal: very slow breathing glow. */
+  .co-breathe {
+    animation: co-breathe 9s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+}
+
+@keyframes co-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+@keyframes co-pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(-2px) scale(0.98);
+  }
+}
+@keyframes co-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  70%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@keyframes co-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.015);
+    opacity: 0.88;
+  }
+}
+@keyframes co-check-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

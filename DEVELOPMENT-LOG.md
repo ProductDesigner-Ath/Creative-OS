@@ -885,3 +885,28 @@ Ath chose startup launches as the next source.
 - Product Hunt is not included: its API terms forbid commercial use without permission from Product Hunt (hello@producthunt.com).
 
 Tests: `tests/launches.test.mjs` (3) plus a migration check. Outreach and discovery 124 pass, root 51 pass, build passes. Not deployed.
+
+## 2026-12-16 — Revamp: design system, login, sign-up, dashboard
+
+### Changes
+
+- New `packages/ui` design system, built from the Figma file *Design Files* (D7AULuKGTYI5madl4YiTdK) through the local Figma Desktop Bridge:
+  - `tokens.css` holds all 225 Figma variables (Primitives, Color/Dark, Spacing, Radius, Size, Typography) plus the effect styles, as `--co-*` properties.
+  - `theme.css` is the Tailwind v4 bridge: prefixed colour utilities, the Figma text styles as `text-*`, radii, shadows, and the CSS for micro-interactions.
+  - About 35 components match the Figma atoms and composites (button, inputs, form field, checkbox, social sign-in, badge, avatar, step indicator, code input, segmented/tabs, dropdown, search, icon button, cards, sidebar, profile menu, header and charts).
+  - Motion layer (motion.dev): press, shine, gliding selection pills, popovers, staggered entrances, growing charts, count-up numbers, error shake, step slides. Transform and opacity only, and reduced motion is respected.
+- New `apps/web` (Vite + React 19) with hash routes: `#/login` (with the wrong-password state), `#/signup` (four steps: details, password rules, 6-digit code with resend timer, workspace), `#/dashboard` (Dashboard v2), and `#/components` (live gallery).
+- Root scripts: `web:install`, `web:dev`, `web:build`. `DESIGN.md` and `README.md` point to the new kit.
+
+### Verification
+
+- `npm run web:build` passes. Screens are code-split per route.
+- Compared in the browser at 1440×887 / 1440×1093 against the Figma frames: Login, Login wrong password, Sign up 1–4, Dashboard v2. Also checked the dropdown, profile menu, sidebar collapse, the mobile dashboard at 375px, and that the console has no errors.
+
+### Limitations and next steps
+
+- Auth is UI only: no Supabase session is wired yet. The demo login accepts a valid email plus a password of 8+ characters, and the sign-up code accepts any 6 digits.
+- Dashboard numbers are sample data from the Figma frame (`apps/web/src/data/dashboard.js`).
+- Below 768px the sidebar is hidden and mobile navigation isn't designed yet.
+- Forgot or reset password screens exist in Figma but aren't built yet.
+- No After Effects state was touched.

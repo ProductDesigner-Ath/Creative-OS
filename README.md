@@ -1,5 +1,7 @@
 # Creative OS
 
+**Revamp (new UI):** [design system & components](packages/ui/README.md) · app in `apps/web`. Run `npm run web:install`, then `npm run web:dev` and open http://127.0.0.1:47840/ (routes: `#/login`, `#/signup`, `#/dashboard`, `#/components`).
+
 **Hosted prototype:** [Vercel + Supabase setup](apps/outreach/DEPLOYMENT.md).
 
 **Email & Leads interface:** [local setup](apps/outreach/README.md) · [design system](DESIGN.md). Run `npm run outreach:install`, `npm run outreach:build`, then `npm run outreach` and open http://127.0.0.1:47832/. This interface runs separately from After Effects and does not send email.
