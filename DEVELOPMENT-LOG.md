@@ -885,3 +885,24 @@ Ath chose startup launches as the next source.
 - Product Hunt is not included: its API terms forbid commercial use without permission from Product Hunt (hello@producthunt.com).
 
 Tests: `tests/launches.test.mjs` (3) plus a migration check. Outreach and discovery 124 pass, root 51 pass, build passes. Not deployed.
+
+## 2026-12-16 — repository navigation for Claude Code
+
+### Changes
+
+- `CLAUDE.md`: start-of-session checklist, project map, "where to look" table mapping features to files, and a note on heavy and private files.
+- `scripts/index.mjs` and `npm run index`: generate `INDEX.md`, every tracked file with its line count and a one-line summary from its opening comment, heading, exports or tested modules. `npm run index:check` exits 1 when `INDEX.md` is stale.
+- `.claude/settings.json`: `permissions.deny` read rules for `node_modules/`, `apps/outreach/dist/`, the lockfile, the disposable-domain list, After Effects media and projects, `.local/` and `.env` files.
+
+### Verification
+
+- `npm run index` then `npm run index:check`: up to date. `npm test` run before commit.
+
+### Limitations
+
+- `INDEX.md` is not checked in CI or in `npm test`; refresh it by hand after adding, moving or deleting files.
+- Deny rules cover Claude's file-reading tools only, not shell commands.
+
+### Next step
+
+- None required.
