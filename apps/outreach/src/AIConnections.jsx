@@ -27,7 +27,7 @@ export default function AIConnections({client}){
        <small>{p?.model || (def.id==='higgsfield'?'Image and video tools':def.id==='openai'?'Chat and project planning':'Chat and email drafts')}</small>
       </span>
       <span className="provider-state" data-connected={!!p?.connected}>
-       {p?.connected?(p.source==='environment'?'Server configured':'Key verified'):client&&!providers.length?'Status unavailable':'Not connected'}
+       {p?.connected?(p.source==='subscription'?'Your subscription':p.source==='environment'?'Server configured':'Key verified'):client&&!providers.length?'Status unavailable':'Not connected'}
       </span>
       <span className="provider-toggle">{p?.connected?'Manage':'Set up'} <span aria-hidden="true">⌄</span></span>
      </summary>

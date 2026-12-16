@@ -2,6 +2,7 @@
 // A screen only orders and labels the queue. "Skip" results stay visible with their reason; nothing is deleted
 // and no prospect is accepted, dismissed or contacted automatically.
 import {resolveConnection} from './ai-connections.mjs';
+import {HELPER, runOnHelper} from './subscription-helper.mjs';
 
 export const PICKS = 10, BATCH = 15, PER_RUN = 45;
 
@@ -33,6 +34,7 @@ export function screenInput(item) {
 }
 
 export async function screenWithClaude(items, {apiKey, model}, fetcher = fetch) {
+  if (apiKey === HELPER) return keepScreens(items, await runOnHelper({system: CRITERIA, schema: SCHEMA, messages: [{role: 'user', content: JSON.stringify(items.map(screenInput))}]}).catch(() => { throw Error('screen_failed'); }));
   const response = await fetcher('https://api.anthropic.com/v1/messages', {method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
     headers: {'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json'},
     body: JSON.stringify({model, max_tokens: 3000, system: CRITERIA, output_config: {format: {type: 'json_schema', schema: SCHEMA}},
@@ -41,8 +43,12 @@ export async function screenWithClaude(items, {apiKey, model}, fetcher = fetch) 
   const output = await response.json();
   let parsed;
   try { parsed = JSON.parse((output.content || []).filter(c => c.type === 'text').map(c => c.text).join('')); } catch { throw Error('screen_failed'); }
+  return keepScreens(items, parsed);
+}
+
+function keepScreens(items, parsed) {
   const keys = new Set(items.map(i => i.companyKey));
-  return (parsed.results || []).filter(r => keys.has(r.key) && ['pick', 'maybe', 'skip'].includes(r.verdict))
+  return (parsed?.results || []).filter(r => keys.has(r.key) && ['pick', 'maybe', 'skip'].includes(r.verdict))
     .map(r => ({company_key: r.key, verdict: r.verdict, fit: Math.max(0, Math.min(100, Math.round(Number(r.fit) || 0))), reason: String(r.reason || '').slice(0, 300)}));
 }
 

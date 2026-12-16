@@ -1,5 +1,6 @@
 import {serverDb,json,requireOwner} from './http-server.mjs';
 import {seal,unseal} from './gmail-server.mjs';
+import {helperConnection} from './subscription-helper.mjs';
 const table='creative_os_ai_connections';
 export const PROVIDERS=['openai','anthropic','higgsfield'];
 export function encryptionKey(env){const key=Buffer.from(env.AI_CREDENTIAL_ENCRYPTION_KEY||env.GMAIL_TOKEN_ENCRYPTION_KEY||'','base64');if(key.length!==32)throw Error('encryption_setup');return key;}
@@ -12,6 +13,7 @@ export function environmentConnection(provider,env){
 export const missingConnectionSchema=error=>['42P01','PGRST205'].includes(error?.code);
 export async function resolveConnection(db,owner,provider,env,{optional=false}={}){
  if(!PROVIDERS.includes(provider))throw Error('invalid_provider');
+ const helper=provider!=='higgsfield'&&helperConnection(owner,env);if(helper)return helper;
  const result=await db.from(table).select('credential,model').eq('owner_id',owner).eq('provider',provider).maybeSingle();
  if(optional&&missingConnectionSchema(result.error)){const fallback=environmentConnection(provider,env);if(fallback)return fallback;throw Error('not_configured');}
  const row=checked(result);
@@ -21,7 +23,7 @@ export async function resolveConnection(db,owner,provider,env,{optional=false}={
 export async function providerStatus(db,owner,env,{optional=false}={}){
  const result=await db.from(table).select('provider,model,revision,checked_at').eq('owner_id',owner),missing=missingConnectionSchema(result.error);
  const rows=optional&&missing?[]:checked(result);
- return PROVIDERS.map(provider=>{const saved=rows.find(r=>r.provider===provider),fallback=environmentConnection(provider,env);return {provider,schemaReady:!missing,connected:!!(saved||fallback),source:saved?'account':fallback?'environment':null,model:saved?.model||fallback?.model||'',revision:saved?.revision||0,checkedAt:saved?.checked_at||null,capability:provider==='higgsfield'?'media':'chat'};});
+ return PROVIDERS.map(provider=>{const saved=rows.find(r=>r.provider===provider),fallback=(provider!=='higgsfield'&&helperConnection(owner,env))||environmentConnection(provider,env);return {provider,schemaReady:!missing,connected:!!(saved||fallback),source:saved?'account':fallback?(fallback.source||'environment'):null,model:saved?.model||fallback?.model||'',revision:saved?.revision||0,checkedAt:saved?.checked_at||null,capability:provider==='higgsfield'?'media':'chat'};});
 }
 export async function verifyConnection(provider,apiKey,model,fetcher=fetch){
  if(!PROVIDERS.includes(provider)||typeof apiKey!=='string'||apiKey.length<16||apiKey.length>4096||/[\s\x00-\x1f\x7f]/.test(apiKey))throw Error('invalid_credential');
@@ -50,7 +52,7 @@ export function createConnectionsHandler({env=process.env,makeDb=serverDb,verify
    checked(await db.rpc('save_creative_os_ai_connection',{p_owner:owner,p_provider:provider,p_credential:seal(apiKey,key,owner,'ai-provider:'+provider),p_model:provider==='higgsfield'?'':model,p_revision:revision}));
    return send(200,{saved:true,providers:await providerStatus(db,owner,env)});
   }
-  if(action==='check'){const connection=await resolveConnection(db,owner,provider,env);await verify(provider,connection.apiKey,connection.model);return send(200,{verified:true,message:provider==='higgsfield'?'Upload authentication verified. No image or video was generated.':'API key and model access verified. No chat response was generated.'});}
+  if(action==='check'){const connection=await resolveConnection(db,owner,provider,env);if(connection.source==='subscription')return send(200,{verified:true,message:'Using your own subscription through the Creative OS helper.'});await verify(provider,connection.apiKey,connection.model);return send(200,{verified:true,message:provider==='higgsfield'?'Upload authentication verified. No image or video was generated.':'API key and model access verified. No chat response was generated.'});}
   if(!Number.isInteger(revision)||revision<1)throw Error('connection_conflict');
   const deleted=checked(await db.from(table).delete().eq('owner_id',owner).eq('provider',provider).eq('revision',revision).select('provider'));if(!deleted.length)throw Error('connection_conflict');
   return send(200,{disconnected:true,providers:await providerStatus(db,owner,env)});
