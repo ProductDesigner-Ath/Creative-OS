@@ -4,6 +4,7 @@ import {internalCheck} from './internal-checks.mjs';
 import {domainHealth,REPLY_TYPES} from './intelligence.mjs';
 import {latestReply,sortReply,recordReply,replyLabel} from './replies.mjs';
 import {autoEnrol} from './auto-followups.mjs';
+import {answerReply,writeAnswer} from './answers.mjs';
 import {publicFeed} from './public-posts.mjs';
 import {findMarketing,researchBrief} from './research.mjs';
 import {approvedItems,threadHeaders} from './followups.mjs';
@@ -57,7 +58,7 @@ export async function inspectRecipient(token,row){
  return 'clear';
 }
 async function submit(token,row){const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({raw:mimeMessage(row),threadId:row.threadId}),signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('send_unknown');const value=await r.json();if(typeof value.id!=='string'||!value.id)throw Error('send_unknown');return value.id;}
-export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=authorize,inspect=inspectRecipient,deliver=submit,draft=generateDraft,classify=sortReply,writeFollowup=claudeDraft,now=()=>new Date()}={}){
+export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=authorize,inspect=inspectRecipient,deliver=submit,draft=generateDraft,classify=sortReply,writeFollowup=claudeDraft,writeAnswerFn=writeAnswer,now=()=>new Date()}={}){
  return async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');
   let config;
@@ -85,8 +86,12 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     if(result==='replied'){
      check(await db.from('creative_os_reply_holds').upsert({owner_id:original.owner_id,lead_id:original.lead_id},{onConflict:'owner_id,lead_id'}));
      // Sorting never undoes the hold: a failure leaves the reply unsorted for the owner to check.
-     try{const reply=await latestReply(gmail,token,original);await recordReply(db,{owner:original.owner_id,lead:original.lead_id,recipient:original.recipient,reply,sorted:await classify(db,original.owner_id,env,reply.snippet)});}
-     catch(e){console.error('reply_sort',e.message);}
+     try{
+      const reply=await latestReply(gmail,token,original);
+      const category=await recordReply(db,{owner:original.owner_id,lead:original.lead_id,recipient:original.recipient,reply,sorted:await classify(db,original.owner_id,env,reply.snippet)});
+      const answer=await answerReply({db,env,token,original,reply,category,now:now().getTime(),deliver,allowed:m=>allowedScheduledRecipient(env,m),write:writeAnswerFn});
+      if(answer.state!=='none')console.info('reply_answer',answer.state,answer.reason||'');
+     }catch(e){console.error('reply_sort',e.message);}
     }
     if(result==='hard_bounce')check(await db.rpc('suppress_creative_os_contact',{p_owner:original.owner_id,p_email:original.recipient,p_reason:'Bounced'}));
     return json(res,200,{state:result});

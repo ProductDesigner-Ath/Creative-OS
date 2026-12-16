@@ -901,3 +901,11 @@ Ath asked for the pipeline in the build plan to be live by 1 January 2027.
 Tests: `tests/pipeline-sync.test.mjs` (8), `tests/auto-followups.test.mjs` (3). Outreach 128 pass, build passes.
 
 Not done yet: automatic answers to interested and wrong-person replies, out-of-office resume, alert emails, and the new Outreach and alerts screens from the Figma design.
+
+## 2026-12-16 — automatic answers to replies
+
+- `lib/answers.mjs`: when the inbox check sorts a reply as interested, Claude writes a short answer with the booking link (https://cal.com/satavue/15min, required in the text); for wrong person, a thank-you asking who to speak to. It is sent in the same Gmail thread (In-Reply-To the reply), without review, at most once per lead (`answer-<lead>` fingerprint), only when `FOLLOWUP_SENDING_ENABLED` is on, inside the mailbox's daily allowance and the internal-only rule, and never to a suppressed address. An uncertain send is marked unknown and never replayed. Each answer or skip raises an alert.
+
+Tests: `tests/answers.test.mjs` (3). Outreach 131 pass.
+
+Not done: resuming follow-ups after an out-of-office reply (the reply hold still stops them; the reply is marked out of office for the owner), and alert emails (alerts are in the app, which Ath accepted).
