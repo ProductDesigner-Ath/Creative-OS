@@ -896,6 +896,8 @@ Ath asked for the pipeline in the build plan to be live by 1 January 2027.
 - API (`/api/queue/...`): `replies` and `alerts` (GET), `reply-type` (POST, owner correction; opt-out also suppresses) and `alerts-read` (POST).
 - Migration `202612160001_reply_types_alerts.sql`: reply type columns on `creative_os_reply_holds` with an owner read policy, and a server-written `creative_os_alerts` table.
 
-Tests: `tests/pipeline-sync.test.mjs` (8). Outreach 125 pass, build passes.
+- Follow-ups without per-item review (Ath's rule: only first emails and proposals wait for review): when the worker is idle and `FOLLOWUP_SENDING_ENABLED` is `true`, it takes one first email sent in the last 3 days, checks holds (reply, booking, company, pause, internal-only), has Claude write the day 3, 7 and 15 follow-ups and enrols them through `enrol_creative_os_sequence` (`lib/auto-followups.mjs`). Slots are the first free half-hour on a weekday 09:00-17:00 in the lead's zone, 30 minutes from the mailbox's other sends and under its daily cap. Each first email is tried once (`creative_os_outbox.auto_enrol_at`); a failure raises an alert and the manual Follow-ups planner still works. Every send is still re-checked for replies, bookings, opt-outs and bounces by `claim_creative_os_followup`.
 
-Not done yet: automatic answers to interested and wrong-person replies, out-of-office resume, alert emails, follow-ups without per-item review (next pull request), and the new Outreach and alerts screens from the Figma design.
+Tests: `tests/pipeline-sync.test.mjs` (8), `tests/auto-followups.test.mjs` (3). Outreach 128 pass, build passes.
+
+Not done yet: automatic answers to interested and wrong-person replies, out-of-office resume, alert emails, and the new Outreach and alerts screens from the Figma design.

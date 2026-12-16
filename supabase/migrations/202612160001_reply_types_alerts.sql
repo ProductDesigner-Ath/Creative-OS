@@ -31,3 +31,8 @@ grant select on public.creative_os_alerts to authenticated;
 grant select,insert,update on public.creative_os_alerts to service_role;
 create policy alert_owner on public.creative_os_alerts for select to authenticated using (owner_id=auth.uid());
 commit;
+
+-- Follow-ups without per-item review: when the worker last tried to enrol a sent first email.
+begin;
+alter table public.creative_os_outbox add column auto_enrol_at timestamptz;
+commit;

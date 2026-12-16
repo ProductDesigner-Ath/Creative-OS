@@ -3,6 +3,7 @@ import {campaign,dashboard,prepareTests,recipients,savedPreview} from './warmup.
 import {internalCheck} from './internal-checks.mjs';
 import {domainHealth,REPLY_TYPES} from './intelligence.mjs';
 import {latestReply,sortReply,recordReply,replyLabel} from './replies.mjs';
+import {autoEnrol} from './auto-followups.mjs';
 import {publicFeed} from './public-posts.mjs';
 import {findMarketing,researchBrief} from './research.mjs';
 import {approvedItems,threadHeaders} from './followups.mjs';
@@ -56,7 +57,7 @@ export async function inspectRecipient(token,row){
  return 'clear';
 }
 async function submit(token,row){const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({raw:mimeMessage(row),threadId:row.threadId}),signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('send_unknown');const value=await r.json();if(typeof value.id!=='string'||!value.id)throw Error('send_unknown');return value.id;}
-export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=authorize,inspect=inspectRecipient,deliver=submit,draft=generateDraft,classify=sortReply,now=()=>new Date()}={}){
+export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=authorize,inspect=inspectRecipient,deliver=submit,draft=generateDraft,classify=sortReply,writeFollowup=claudeDraft,now=()=>new Date()}={}){
  return async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');
   let config;
@@ -108,6 +109,11 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
     check(await db.rpc('expire_creative_os_queue'));
     const q=check(await db.rpc('next_creative_os_scheduled'));
     if(!q){
+     // Follow-ups need no review: enrol one sent first email per idle tick.
+     if(env.FOLLOWUP_SENDING_ENABLED==='true'){
+      const enrol=await autoEnrol({db,env,now:now().getTime(),allowed:m=>allowedScheduledRecipient(env,m),write:(owner,evidence,doc,step)=>writeFollowup(db,owner,env,evidence,doc,step)});
+      if(enrol.state!=='idle'){console.info('auto_enrol',enrol.state,enrol.reason||'');return json(res,200,{state:'auto_'+enrol.state,reason:enrol.reason});}
+     }
      const state=await internalCheck({db,env,now:now(),inspect,getToken,deliver,allowed:allowedScheduledRecipient});
      if(state!=='idle')console.info('internal_delivery_check',state);
      return json(res,200,{state});
