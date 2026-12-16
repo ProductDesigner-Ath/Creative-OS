@@ -3,7 +3,7 @@ import {campaign,dashboard,prepareTests,recipients,savedPreview} from './warmup.
 import {internalCheck} from './internal-checks.mjs';
 import {domainHealth,classifyReply} from './intelligence.mjs';
 import {publicFeed} from './public-posts.mjs';
-import {findMarketing,researchBrief} from './research.mjs';
+import {findPeople,researchBrief} from './research.mjs';
 import {approvedItems,threadHeaders} from './followups.mjs';
 
 import {companyKey} from './pipeline.mjs';
@@ -195,14 +195,18 @@ export function createQueueHandler({env=process.env,makeDb=serverDb,getToken=aut
       const from=m.payload?.headers?.find(h=>h.name.toLowerCase()==='from')?.value||'';
       return Number(m.internalDate)>Date.parse(row.attempted_at) && (from.match(/<([^<>]+)>$/)?.[1]||from).trim().toLowerCase()===row.recipient.toLowerCase();
     }).at(-1);
-    return json(res,200,{category:reply?classifyReply(reply.snippet):'No matching reply in this thread',thread:original.threadId,mailbox:row.mailbox});
+    const category=reply?classifyReply(reply.snippet):'No matching reply in this thread';
+    // Opt-outs and complaints are honoured at once; nothing later moves the contact off do-not-contact.
+    const reason=/^Opt-out/.test(category)?'Unsubscribed':/^Complaint/.test(category)?'Do not contact':'';
+    if(reason)check(await db.rpc('suppress_creative_os_contact',{p_owner:owner,p_email:row.recipient,p_reason:reason}));
+    return json(res,200,{category,suppressed:!!reason,thread:original.threadId,mailbox:row.mailbox});
    }
    if(action==='signals')return json(res,200,await publicFeed(db,req.body?.refresh===true));
    if(action==='enrich'||action==='brief'){
     const workspace=check(await db.from('creative_os_workspaces').select('document').eq('owner_id',owner).maybeSingle());
     const lead=workspace?.document?.leads.find(item=>item.id===req.body?.leadId);
     if(!lead || lead.id.startsWith('sample-')) throw Error('lead_missing');
-    if(action==='enrich')return json(res,200,{people:await findMarketing(lead,env)});
+    if(action==='enrich')return json(res,200,{people:await findPeople(lead,env)});
     return json(res,200,{brief:await researchBrief(db,owner,env,workspace.document,lead,req.body.meeting===true,req.body?.mode)});
    }
    if(action==='discover') return json(res,410,{error:'Company directory retired.'});

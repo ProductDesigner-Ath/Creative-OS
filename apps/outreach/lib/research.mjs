@@ -3,6 +3,18 @@ import {resolveConnection} from './ai-connections.mjs';
 import {respondClaude} from './assistant-server.mjs';
 import {companyKey} from './pipeline.mjs';
 import {hunterDomainSearch,hunterKeys} from './hunter.mjs';
+import {findOnSite,isGuess} from './site-people.mjs';
+
+// People named on the company's own site, then Hunter's marketing contacts when a key is set.
+export async function findPeople(lead,env,fetcher=fetch,site=findOnSite){
+  let named=[];
+  try{named=(await site(lead.website,fetcher)).map(c=>({contact:c.name,role:c.role,email:c.email||'',linkedin:'',phone:'',department:'',
+    authority:/founder|ceo|owner|president|managing|principal/i.test(c.role)?'Named on company site':'Verify authority',
+    verification:isGuess(c)?'Guess':'Unverified',source:c.source,listing:c.source_url}));}catch{}
+  if(!hunterKeys(env).length){if(named.length)return named;throw Error('hunter_setup');}
+  const seen=new Set(named.map(p=>p.email).filter(Boolean));
+  return [...named,...(await findMarketing(lead,env,fetcher)).filter(p=>!seen.has(p.email))];
+}
 
 export async function findMarketing(lead,env,fetcher=fetch){
   if(!hunterKeys(env).length)throw Error('hunter_setup');
