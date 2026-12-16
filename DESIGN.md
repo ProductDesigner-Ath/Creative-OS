@@ -1,5 +1,7 @@
 # Creative OS — Design system
 
+> **Revamp (December 2026):** the new design system lives in [`packages/ui`](packages/ui/README.md), with tokens pulled from the Figma file *Design Files*. New screens are built in [`apps/web`](apps/web) on that kit. This document still governs the current `apps/outreach` interface until its screens move over.
+
 Status: v0.1, implementation baseline for Email & Leads. Updated 14 November 2026.
 
 Read this file before adding or changing a user-facing screen. This is the shared design direction for the local prototype and the Windows desktop installation. Prefer existing patterns; change these rules deliberately when product evidence calls for it. Do not create a parallel set of tokens or components in a new feature.

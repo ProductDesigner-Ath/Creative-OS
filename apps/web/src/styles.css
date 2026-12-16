@@ -1,0 +1,9 @@
+@import "tailwindcss";
+@import "../../../packages/ui/theme.css";
+@source "../../../packages/ui/src";
+
+/* Gallery (#/components) builds class names from token lists; keep them generated. */
+@source inline("bg-{canvas,sidebar,surface,surface-raised,surface-sunken,input,active,fg-primary,fg-secondary,fg-tertiary,fg-muted,fg-label,fg-placeholder,fg-disabled,line-subtle,line-default,line-strong,line-input,brand,brand-hover,brand-pressed,brand-subtle,brand-text,brand-border,success,warning,error,info,success-subtle,warning-subtle,error-subtle,info-subtle,chart-1,chart-2,chart-3,chart-4,chart-5,chart-6}");
+@source inline("text-{display-xl,display-lg,h1,h2,h3,h4,auth-title,body-lg,body-md,body-sm,label-md,label-sm,caption,badge,numeric-lg,mono-md}");
+@source inline("rounded-{xs,sm,md,control,nav,lg,xl,card,3xl,full}");
+@source inline("shadow-{xs,sm,md,lg,xl,card,bevel-primary,bevel-secondary,glow-brand,focus,focus-error}");

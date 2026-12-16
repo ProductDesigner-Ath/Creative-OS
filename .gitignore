@@ -13,6 +13,7 @@ assets/output/*
 # Local interface dependencies and generated build
 node_modules/
 apps/outreach/dist/
+apps/web/dist/
 
 # Deployment credentials and local configuration
 .env
