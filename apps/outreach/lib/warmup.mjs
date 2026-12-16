@@ -66,7 +66,7 @@ export function schedule(date,pool){
 }
 
 export async function campaign(db,env,owner){
-  if(!env.INTERNAL_CHECK_IDS || env.AUTOMATED_SENDING_ENABLED!=='internal') return null;
+  if(!env.INTERNAL_CHECK_IDS || !['internal','true'].includes(env.AUTOMATED_SENDING_ENABLED)) return null;
   const ids=env.INTERNAL_CHECK_IDS.split(',');
   let query=db.from('creative_os_outbox').select('owner_id,lead_id,recipient,mailbox,provider_id,subject,source_body')
     .in('provider_id',ids).eq('status','sent');

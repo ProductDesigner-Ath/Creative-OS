@@ -72,6 +72,12 @@ test('daily reservation prevents duplicate submissions and respects the configur
   assert.equal(state.sent,1);
   assert.equal(state.settings.daily_limit,15);
 });
+test('warm-up keeps running after real sending is switched on',async()=>{
+  const {state,options}=scenario();
+  options.env.AUTOMATED_SENDING_ENABLED='true';
+  assert.equal(await internalCheck(options),'sent');
+  assert.equal(state.sent,1);
+});
 test('pause, suppression, reply, failed delivery and recipient restrictions stop delivery',async()=>{
   for(const reason of ['paused','blocked','replied','hard_bounce','outside']){
     const {state,options}=scenario();
