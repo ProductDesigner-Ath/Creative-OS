@@ -885,3 +885,17 @@ Ath chose startup launches as the next source.
 - Product Hunt is not included: its API terms forbid commercial use without permission from Product Hunt (hello@producthunt.com).
 
 Tests: `tests/launches.test.mjs` (3) plus a migration check. Outreach and discovery 124 pass, root 51 pass, build passes. Not deployed.
+
+## 2026-12-16 — lead-to-meeting pipeline, Phase 1: bookings and replies
+
+Ath asked for the pipeline in the build plan to be live by 1 January 2027.
+
+- Booking link: drafts and the assistant use https://cal.com/satavue/15min. A saved old cal.com/sataview link is read as the new one (`bookingLink` in `lib/pipeline.mjs`).
+- Bookings: each Cal.com or Calendly booking change adds one in-app alert (`bookingAlert`, deduplicated, never fails the webhook). In the app, `usePipelineSync` checks bookings and sorted replies every minute and moves leads on (`lib/lead-sync.mjs`): a booking sets Call booked and the meeting time, a reschedule moves the time, a cancel returns the lead to Replied, and an unknown address becomes a new lead with source "Website booking". Each booking and reply is applied once, so a stage changed by hand afterwards is kept.
+- Replies: when the inbox check finds a reply it still stops the sequence first, then reads the reply, sorts it with Claude (owner connection) into interested, proposal, not now, wrong person, declined, opt-out, out of office or unclear, and falls back to a word match. Opt-outs go to do-not-contact at once. The type, snippet and date are saved on the reply hold and an alert is raised. Lead effects: interested and the rest set Replied, proposal sets Proposal, declined sets Lost (never after a booked call), not now sets a check-in date 90 days on, opt-out sets Unsubscribed.
+- API (`/api/queue/...`): `replies` and `alerts` (GET), `reply-type` (POST, owner correction; opt-out also suppresses) and `alerts-read` (POST).
+- Migration `202612160001_reply_types_alerts.sql`: reply type columns on `creative_os_reply_holds` with an owner read policy, and a server-written `creative_os_alerts` table.
+
+Tests: `tests/pipeline-sync.test.mjs` (8). Outreach 125 pass, build passes.
+
+Not done yet: automatic answers to interested and wrong-person replies, out-of-office resume, alert emails, follow-ups without per-item review (next pull request), and the new Outreach and alerts screens from the Figma design.

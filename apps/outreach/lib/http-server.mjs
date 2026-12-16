@@ -38,10 +38,24 @@ export function bookingHandler(provider,header,parse,makeDb=serverDb,env=process
           const {error}=await db.rpc('record_creative_os_booking',{...row,p_owner:owner});
           if(error)return res.status(503).end();
         }
+        await bookingAlert(db,owner,rows[0],provider);
       }catch{return res.status(503).end();}
     }
     return res.status(204).end();
   };
+}
+
+// One in-app alert per booking change. A webhook retry finds the same alert and adds nothing. Never fails the webhook.
+export async function bookingAlert(db,owner,row,provider){
+  try{
+    const email=String(row.p_email).trim().toLowerCase(),cancel=row.p_cancel===true;
+    const when=row.p_start?new Date(row.p_start).toISOString().slice(0,16).replace('T',' ')+' UTC':'';
+    const title=((row.p_name||'').trim()||email)+(cancel?' cancelled a call':' booked a call')+(when?' · '+when:'');
+    const kind=cancel?'booking_cancelled':'booking';
+    const {data:seen,error}=await db.from('creative_os_alerts').select('id').eq('owner_id',owner).eq('kind',kind).eq('email',email).eq('title',title.slice(0,200)).limit(1);
+    if(error||seen?.length)return;
+    await db.from('creative_os_alerts').insert({owner_id:owner,kind,email,title:title.slice(0,200),body:'Via '+(provider==='CALCOM'?'cal.com/satavue/15min':'Calendly')+(cancel?'. The lead moves back to Replied.':'. The lead moves to Call booked and follow-ups to this company stop.')});
+  }catch{/* Alerts are best effort; the booking itself is already saved. */}
 }
 
 export async function requireOwner(req,res,db,message){
