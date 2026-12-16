@@ -14,7 +14,9 @@
     "test:outreach": "node --test tests/outreach.test.mjs",
     "outreach:install": "npm --prefix apps/outreach ci",
     "outreach:build": "npm --prefix apps/outreach run build",
-    "outreach:dev": "npm --prefix apps/outreach run dev"
+    "outreach:dev": "npm --prefix apps/outreach run dev",
+    "index": "node scripts/index.mjs",
+    "index:check": "node scripts/index.mjs --check"
   },
   "engines": {
     "node": ">=22"

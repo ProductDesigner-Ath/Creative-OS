@@ -3,6 +3,28 @@
     "GRAPHIFY_BACKEND": "none",
     "GRAPHIFY_QUERY_LOG_DISABLE": "1"
   },
+  "permissions": {
+    "deny": [
+      "Read(./node_modules/**)",
+      "Read(./apps/outreach/node_modules/**)",
+      "Read(./apps/outreach/dist/**)",
+      "Read(./apps/outreach/package-lock.json)",
+      "Read(./apps/outreach/data/disposable-domains.txt)",
+      "Read(./ae-spike/runs/**)",
+      "Read(./After-effect-assets/**)",
+      "Read(./assets/input/**)",
+      "Read(./assets/output/**)",
+      "Read(./assets/reference/**)",
+      "Read(**/*.aep)",
+      "Read(**/*.aepx)",
+      "Read(./.local/**)",
+      "Read(./.vercel/**)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Read(**/.env.production)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
