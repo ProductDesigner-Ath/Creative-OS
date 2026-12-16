@@ -8,7 +8,7 @@ import {normalizeLead} from '../model.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const dayMs = 86400000;
 export const firstDay = '2026-12-10';
-export const lastDay = '2026-12-28';
+export const lastDay = '2027-01-04';
 export const localDate = time => new Date(+time+330*60000).toISOString().slice(0,10);
 const read = result => {
   if(result.error) throw Error('warmup_storage');
