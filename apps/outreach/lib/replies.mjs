@@ -17,7 +17,9 @@ export async function latestReply(gmail,token,row){
   const original=await gmail(token,'messages/'+encodeURIComponent(row.provider_id)+'?format=minimal&fields=threadId');
   const thread=await gmail(token,'threads/'+encodeURIComponent(original.threadId)+'?format=full&fields=messages(id,internalDate,snippet,payload/headers)');
   const reply=thread.messages?.filter(m=>Number(m.internalDate)>Date.parse(row.attempted_at) && sender(m)===row.recipient.toLowerCase()).at(-1);
-  return reply?{snippet:String(reply.snippet||'').slice(0,500),at:new Date(Number(reply.internalDate)).toISOString(),threadId:original.threadId}:{snippet:'',at:null,threadId:original.threadId};
+  const messageId=reply?.payload?.headers?.find(h=>h.name.toLowerCase()==='message-id')?.value;
+  return reply?{snippet:String(reply.snippet||'').slice(0,500),at:new Date(Number(reply.internalDate)).toISOString(),threadId:original.threadId,
+    messageId:/^<[^<>\s]+@[^<>\s]+>$/.test(messageId||'')?messageId:null}:{snippet:'',at:null,threadId:original.threadId,messageId:null};
 }
 
 // Claude sorts the reply when the owner has it connected; otherwise a word match does, and unclear stays unclear.
