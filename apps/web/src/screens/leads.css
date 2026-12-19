@@ -1,0 +1,57 @@
+@reference "../styles.css";
+.desk {
+  @apply text-body-sm text-fg-primary;
+  overflow-wrap: anywhere;
+  color-scheme: dark;
+}
+.desk .line {
+  @apply flex flex-wrap items-center gap-2;
+}
+.desk .entry {
+  @apply border-t border-line-default py-4 mt-1;
+}
+.desk .split {
+  @apply grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)];
+}
+.desk aside {
+  @apply min-w-0 flex flex-col gap-4;
+}
+.desk h2,
+.desk h3,
+.desk strong {
+  @apply text-body-md font-medium;
+}
+.desk small {
+  @apply block text-caption text-fg-muted;
+}
+.desk .monogram {
+  @apply inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-active text-fg-secondary text-caption;
+}
+.desk table {
+  @apply w-full min-w-[860px] text-left;
+}
+.desk th,
+.desk td {
+  @apply px-3 py-3 border-b border-line-default;
+}
+.desk th {
+  @apply font-normal text-fg-muted;
+}
+.desk tbody tr {
+  @apply cursor-pointer hover:bg-hover;
+}
+.desk label {
+  @apply flex flex-col gap-2 mb-2;
+}
+.desk textarea,
+.desk select,
+.desk input[type='date'],
+.desk input[type='file'] {
+  @apply w-full rounded-control bg-input border border-line-input p-3;
+}
+.desk section > p {
+  @apply my-3 text-fg-secondary;
+}
+.desk :focus-visible {
+  @apply outline-2 outline-brand;
+}

@@ -7,7 +7,8 @@ const Dashboard = lazy(() => import('./screens/Dashboard.jsx').then((m) => ({def
 const Library = lazy(() => import('./screens/Library.jsx').then((m) => ({default: m.Library})));
 
 // Tiny hash router: #/login, #/signup, #/dashboard, #/components.
-const routes = {login: Login, signup: Signup, dashboard: Dashboard, components: Library};
+const Leads = lazy(() => import('./screens/Leads.jsx'));
+const routes = {leads: Leads, discover: Leads, companies: Leads, outreach: Leads, meetings: Leads, login: Login, signup: Signup, dashboard: Dashboard, components: Library};
 
 function useRoute() {
   const read = () => window.location.hash.replace(/^#\/?/, '').split('/')[0] || 'login';

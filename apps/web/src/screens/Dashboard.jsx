@@ -49,11 +49,11 @@ import avatar from '@ui-assets/avatar-ath.png';
 import {attention, clients, coldEmails, leads, newLeads, projects, revenue, tasks} from '../data/dashboard.js';
 import {go} from '../router.js';
 
-const nav = [
+export const nav = [
   {id: 'dashboard', label: 'Dashboard', icon: House},
   {id: 'approvals', label: 'Approvals', icon: CheckCheck, count: 6},
   {id: 'inbox', label: 'Inbox', icon: Inbox, count: 3},
-  {id: 'leads', label: 'Leads', icon: Target, children: [{id: 'discover', label: 'Discover'}, {id: 'pipeline', label: 'Pipeline'}, {id: 'sequences', label: 'Sequences'}]},
+  {id: 'lead-menu', label: 'Leads', icon: Target, children: [{id: 'discover', label: 'Discover'}, {id: 'leads', label: 'All leads'}, {id: 'companies', label: 'Companies'}, {id: 'outreach', label: 'Outreach'}, {id: 'meetings', label: 'Meetings'}]},
   {id: 'proposals', label: 'Proposals', icon: FileText},
   {id: 'projects', label: 'Projects', icon: FolderKanban, children: [{id: 'active-projects', label: 'Active'}, {id: 'deliverables', label: 'Deliverables'}]},
   {id: 'finance', label: 'Finance', icon: Wallet, children: [{id: 'invoices', label: 'Invoices'}, {id: 'payments', label: 'Payments'}]},
@@ -63,7 +63,7 @@ const nav = [
   {id: 'settings', label: 'Settings', icon: Settings},
 ];
 
-const profile = {
+export const profile = {
   name: 'Ath',
   role: 'Satavue · Owner',
   avatar,
@@ -102,6 +102,7 @@ export function Dashboard({route}) {
         className="hidden md:flex"
       />
       <main className="co-scroll flex min-w-0 flex-1 flex-col gap-[30px] overflow-y-auto rounded-card border border-[var(--co-alpha-white-6)] bg-panel pb-[35px] pl-6 pr-5 pt-7 max-md:ml-2.5">
+        <a className="md:hidden text-fg-secondary" href="#/discover">Leads →</a>
         <GlobalHeader
           title={`${greeting()}, Ath`}
           subtitle="14 tasks are waiting on you. AI handled 23 overnight."

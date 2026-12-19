@@ -910,3 +910,13 @@ Tests: `tests/launches.test.mjs` (3) plus a migration check. Outreach and discov
 - Below 768px the sidebar is hidden and mobile navigation isn't designed yet.
 - Forgot or reset password screens exist in Figma but aren't built yet.
 - No After Effects state was touched.
+
+## 2026-12-19 · Leads flow in Revamp
+
+The dashboard lead links previously fell through to Dashboard because apps/web lacked the routes. Open #/discover, #/leads, #/companies, #/outreach and #/meetings to inspect the new Figma-based views. Use Local demo to open a v1 backup in memory. The kit supplies the shell and controls, Radix supplies accessible dialogs. The table follows the ten-row Figma layout.
+
+The preview stores changes under creative-os-revamp-demo-v1. A same-origin creative-os-outreach-v1 workspace opens read-only. No migration, cloud access, restore, external send, calendar write or change to After Effects. Other origins and authenticated workspaces remain separate. The JSON view projects selected fields and is not a backup exporter. No live deployment.
+
+Verified production build, two model tests and isolated Chrome at 1440, 1280, 768 and 390 px. Tested pick acceptance across reload, add lead → company, draft approval, saving notes and byte-for-byte preservation of a synthetic v1 workspace after viewing a draft.
+
+Next work includes authenticated data integration, live scans, file storage, calendar and mail services, and remaining Figma edge states. Demo merge hides a duplicate without deleting its record. Metrics include design samples.

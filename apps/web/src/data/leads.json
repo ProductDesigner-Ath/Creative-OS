@@ -1,0 +1,644 @@
+{
+  "picks": [
+    {
+      "name": "Lumen Health",
+      "kind": "Funding",
+      "offer": "Project",
+      "info": "lumenhealth.io · 24 people · Berlin · via Funding news",
+      "evidence": [
+        "Funding · 12 Nov",
+        "Hiring · 3 Dec"
+      ],
+      "note": "Raised a $4M seed in November and is hiring its first brand designer. Their site is still a template.",
+      "fit": "92",
+      "rank": "Rank 88 · ranked up",
+      "group": "Today's picks"
+    },
+    {
+      "name": "Orbit Freight",
+      "kind": "Launch",
+      "offer": "Project",
+      "info": "orbitfreight.com · 40 people · Rotterdam · via LinkedIn",
+      "evidence": [
+        "Launch · 28 Nov",
+        "Hiring · 5 Dec"
+      ],
+      "note": "Rebranding after an October merger. A new marketing-lead job post mentions a website rebuild.",
+      "fit": "88",
+      "rank": "Rank 84",
+      "group": "Today's picks"
+    },
+    {
+      "name": "Fieldnote Studio",
+      "kind": "Request",
+      "offer": "Subscription",
+      "info": "fieldnote.studio · 12 people · London · via LinkedIn",
+      "evidence": [
+        "Request · 9 Dec"
+      ],
+      "note": "White-label partner fit: they outsource product design and just won two fintech clients.",
+      "fit": "84",
+      "rank": "Rank 86",
+      "group": "Today's picks"
+    },
+    {
+      "name": "Tandem Coffee Co.",
+      "kind": "Launch",
+      "offer": "Project",
+      "info": "tandem.coffee · 18 people · Lisbon · via Google Maps",
+      "evidence": [
+        "Launch · 1 Dec"
+      ],
+      "note": "Opening three locations in 2027. Menus and signage look different in every store.",
+      "fit": "79",
+      "rank": "Rank 74",
+      "group": "Today's picks"
+    },
+    {
+      "name": "Nova Robotics",
+      "kind": "Hiring",
+      "offer": "Subscription",
+      "info": "novarobotics.ai · 60 people · Munich · via Job boards",
+      "evidence": [
+        "Hiring · 7 Dec"
+      ],
+      "note": "Series A in September and a strong budget, but they already have an in-house design team of four.",
+      "fit": "71",
+      "rank": "Rank 61 · ranked down",
+      "group": "Today's picks"
+    },
+    {
+      "name": "Saltbox Bakery",
+      "kind": "Launch",
+      "offer": "Project",
+      "info": "saltbox.co.uk · 22 people · Bristol · via Google Maps",
+      "evidence": [
+        "Launch · 30 Nov"
+      ],
+      "note": "Expanding into wholesale in 2027 and has no brand guidelines yet.",
+      "fit": "78",
+      "rank": "Rank 72",
+      "group": "Today's picks"
+    },
+    {
+      "name": "Kiva Ventures",
+      "kind": "Funding",
+      "offer": "Subscription",
+      "info": "kiva.vc · 15 people · Stockholm · via Funding news",
+      "evidence": [
+        "Funding · 4 Dec"
+      ],
+      "note": "Portfolio support team is hiring agencies for 6 seed-stage companies.",
+      "fit": "76",
+      "rank": "Rank 80",
+      "group": "Today's picks"
+    },
+    {
+      "name": "Pinewood Labs",
+      "kind": "Launch",
+      "offer": "Project",
+      "info": "pinewoodlabs.com · 30 people · Tallinn · via Show HN",
+      "evidence": [
+        "Launch · 10 Dec"
+      ],
+      "note": "Launching a consumer app in Q1; the current landing page is a placeholder.",
+      "fit": "75",
+      "rank": "Rank 78 · ranked up",
+      "group": "Today's picks"
+    },
+    {
+      "name": "Meridian Studio",
+      "kind": "Tender",
+      "offer": "Project",
+      "info": "meridian.studio · 9 people · Barcelona · via Tenders",
+      "evidence": [
+        "Tender · 6 Dec"
+      ],
+      "note": "Overflow partner fit: small team, turning work away on their careers page.",
+      "fit": "74",
+      "rank": "Rank 76",
+      "group": "Today's picks"
+    },
+    {
+      "name": "Greenhouse Gym",
+      "kind": "Hiring",
+      "offer": "Subscription",
+      "info": "greenhouse.fit · 35 people · Utrecht · via Job boards",
+      "evidence": [
+        "Hiring · 2 Dec"
+      ],
+      "note": "Rebranding all four gyms, but the budget may be under your minimum.",
+      "fit": "72",
+      "rank": "Rank 58 · ranked down",
+      "group": "Today's picks"
+    }
+  ],
+  "leads": [
+    {
+      "name": "Nordlicht Studio",
+      "info": "Agency · Hamburg",
+      "stage": "Call booked",
+      "fit": "91",
+      "value": "$9,500",
+      "email": "Booked on cal.com · 2 Dec",
+      "next": "Read brief · call today 10:30",
+      "owner": "AK",
+      "needs": true
+    },
+    {
+      "name": "Kestrel Labs",
+      "info": "Funded startup · Dublin",
+      "stage": "Proposal",
+      "fit": "86",
+      "value": "$14,000",
+      "email": "Replied · wants a proposal",
+      "next": "Build proposal",
+      "owner": "AK",
+      "needs": true
+    },
+    {
+      "name": "Harbor & Pine",
+      "info": "Funded startup · Copenhagen",
+      "stage": "New",
+      "fit": "90",
+      "value": "$12,000",
+      "email": "First email ready",
+      "next": "Review first email",
+      "owner": "AK",
+      "needs": true
+    },
+    {
+      "name": "Brightwave",
+      "info": "Small business · Leeds",
+      "stage": "Won",
+      "fit": "80",
+      "value": "$4,800",
+      "email": "Replied · 28 Nov",
+      "next": "Start onboarding",
+      "owner": "RS",
+      "needs": false
+    },
+    {
+      "name": "Sable Logistics",
+      "info": "Small business · Antwerp",
+      "stage": "New",
+      "fit": "86",
+      "value": "$7,200",
+      "email": "Sent · follow-up 1 Tue",
+      "next": "Sends on its own",
+      "owner": "RS",
+      "needs": false
+    },
+    {
+      "name": "Mira Vineyards",
+      "info": "Small business · Porto",
+      "stage": "Replied",
+      "fit": "77",
+      "value": "$6,000",
+      "email": "Replied · type unclear",
+      "next": "Check reply type",
+      "owner": "AK",
+      "needs": true
+    },
+    {
+      "name": "Copperline Studio",
+      "info": "Agency · Manchester",
+      "stage": "Replied",
+      "fit": "83",
+      "value": "$10,000",
+      "email": "Replied · interested",
+      "next": "Booking link sent · auto",
+      "owner": "AK",
+      "needs": false
+    },
+    {
+      "name": "Tidepool Apps",
+      "info": "Funded startup · Lisbon",
+      "stage": "New",
+      "fit": "74",
+      "value": "$16,500",
+      "email": "Bounced · 6d ago",
+      "next": "Review bounced email",
+      "owner": "RS",
+      "needs": true
+    },
+    {
+      "name": "Hearth & Bloom",
+      "info": "Small business · Bristol",
+      "stage": "Call booked",
+      "fit": "69",
+      "value": "$3,500",
+      "email": "Booked on cal.com · 9 Dec",
+      "next": "Brief ready · Thu 15:00",
+      "owner": "RS",
+      "needs": false
+    },
+    {
+      "name": "Quanta Labs",
+      "info": "Funded startup · Zurich",
+      "stage": "New",
+      "fit": "65",
+      "value": "$11,000",
+      "email": "Website form · 2h ago",
+      "next": "Review enquiry reply",
+      "owner": "—",
+      "needs": false
+    }
+  ],
+  "companies": [
+    {
+      "name": "Kestrel Labs",
+      "info": "Funded startup · Dublin",
+      "status": "Proposal sent",
+      "label": "Open deal",
+      "value": "$14,000",
+      "people": "2",
+      "touch": "4d ago",
+      "owner": "AK",
+      "next": "Follow up (drafted)"
+    },
+    {
+      "name": "Nordlicht Studio",
+      "info": "Agency · Hamburg",
+      "status": "Meeting booked",
+      "label": "Open deal",
+      "value": "$9,500",
+      "people": "3",
+      "touch": "Today",
+      "owner": "AK",
+      "next": "Add notes, then build proposal"
+    },
+    {
+      "name": "Brightwave",
+      "info": "Small business · Leeds",
+      "status": "Client since Dec",
+      "label": "Lifetime value",
+      "value": "$4,800",
+      "people": "2",
+      "touch": "2d ago",
+      "owner": "RS",
+      "next": "Start onboarding"
+    },
+    {
+      "name": "Juniper Bakehouse",
+      "info": "Hospitality · Galway",
+      "status": "Client · 2 projects",
+      "label": "Lifetime value",
+      "value": "$22,400",
+      "people": "4",
+      "touch": "Yesterday",
+      "owner": "A",
+      "next": "Invoice #214 due Fri"
+    },
+    {
+      "name": "Ferro Bikes",
+      "info": "E-commerce · Milan",
+      "status": "Client · retainer",
+      "label": "Lifetime value",
+      "value": "$3k/mo",
+      "people": "3",
+      "touch": "3d ago",
+      "owner": "AK",
+      "next": "Monthly report on 1 Jan"
+    },
+    {
+      "name": "Mira Vineyards",
+      "info": "Small business · Porto",
+      "status": "Negotiating",
+      "label": "Open deal",
+      "value": "$6,000",
+      "people": "1",
+      "touch": "1d ago",
+      "owner": "RS",
+      "next": "Approve revised quote"
+    },
+    {
+      "name": "Harbor & Pine",
+      "info": "Funded startup · Copenhagen",
+      "status": "New",
+      "label": "Open deal",
+      "value": "$12,000",
+      "people": "1",
+      "touch": "Today",
+      "owner": "AK",
+      "next": "First email (drafted)"
+    },
+    {
+      "name": "Tidepool Apps",
+      "info": "Funded startup · Lisbon",
+      "status": "Proposal sent",
+      "label": "Open deal",
+      "value": "$16,500",
+      "people": "2",
+      "touch": "6d ago",
+      "owner": "AK",
+      "next": "Nudge is overdue"
+    },
+    {
+      "name": "Oakline Legal",
+      "info": "Small business · Cork",
+      "status": "Past client",
+      "label": "Lifetime value",
+      "value": "$18,000",
+      "people": "2",
+      "touch": "4 mo ago",
+      "owner": "A",
+      "next": "Check in for 2027"
+    }
+  ],
+  "meetings": [
+    {
+      "time": "14:30",
+      "end": "14:45",
+      "name": "Quote review · Mira Vineyards",
+      "info": "Ana Costa · Google Meet",
+      "day": "Today · Mon 14 Dec",
+      "group": "Upcoming"
+    },
+    {
+      "time": "16:00",
+      "end": "16:15",
+      "name": "Intro call · Orbit Freight",
+      "info": "Lukas Brandt · Zoom",
+      "day": "Today · Mon 14 Dec",
+      "group": "Upcoming"
+    },
+    {
+      "time": "10:00",
+      "end": "10:15",
+      "name": "Proposal walkthrough · Kestrel Labs",
+      "info": "Sinead Murphy · Google Meet",
+      "day": "Tomorrow · Tue 15 Dec",
+      "group": "Upcoming"
+    },
+    {
+      "time": "11:00",
+      "end": "11:15",
+      "name": "Intro call · Harbor & Pine",
+      "info": "Jonas Berg · Google Meet",
+      "day": "Thu 17 Dec",
+      "group": "Upcoming"
+    },
+    {
+      "time": "15:00",
+      "end": "15:15",
+      "name": "Discovery call · Hearth & Bloom",
+      "info": "Maya Clarke · In person · Bristol",
+      "day": "Thu 17 Dec",
+      "group": "Upcoming"
+    }
+  ],
+  "queue": [
+    {
+      "name": "Brightline Dental",
+      "info": "Small business · Dublin",
+      "kind": "Maybe",
+      "note": "Dental clinic, 2 locations. Site is fine, booking flow is weak.",
+      "group": "Queue"
+    },
+    {
+      "name": "Halden Outdoor",
+      "info": "Funded startup · Oslo",
+      "kind": "Maybe",
+      "note": "Raised in October; no marketing hire yet.",
+      "group": "Queue"
+    },
+    {
+      "name": "Pixelforge",
+      "info": "Agency · Kraków",
+      "kind": "Not screened",
+      "note": "Added from Google Maps yesterday.",
+      "group": "Queue"
+    },
+    {
+      "name": "Morrow Legal",
+      "info": "Small business · Leeds",
+      "kind": "Not screened",
+      "note": "Added from LinkedIn yesterday.",
+      "group": "Queue"
+    },
+    {
+      "name": "Quill & Co",
+      "info": "Agency · Amsterdam",
+      "kind": "Maybe",
+      "note": "Possible white-label partner, small team.",
+      "group": "Queue"
+    },
+    {
+      "name": "Atlas Yoga",
+      "info": "Small business · Porto",
+      "kind": "Not screened",
+      "note": "Added from Google Maps today.",
+      "group": "Queue"
+    },
+    {
+      "name": "Vireo Energy",
+      "info": "Funded startup · Paris",
+      "kind": "Not screened",
+      "note": "Funding news, 3 days ago.",
+      "group": "Queue"
+    },
+    {
+      "name": "Grand Harbour Hotels",
+      "info": "Enterprise · London",
+      "kind": "Too large (2,400 people)",
+      "note": "Too large (2,400 people)",
+      "group": "Screened out"
+    },
+    {
+      "name": "Mono Bakery",
+      "info": "Small business · Lyon",
+      "kind": "No design budget signals",
+      "note": "No design budget signals",
+      "group": "Screened out"
+    },
+    {
+      "name": "Steelvane",
+      "info": "Funded startup · Austin",
+      "kind": "Outside EU & UK",
+      "note": "Outside EU & UK",
+      "group": "Screened out"
+    },
+    {
+      "name": "Kinder Dental",
+      "info": "Small business · Cork",
+      "kind": "Redesigned their site in November",
+      "note": "Redesigned their site in November",
+      "group": "Screened out"
+    },
+    {
+      "name": "Nexa Studio",
+      "info": "Agency · Berlin",
+      "kind": "Competitor, not a partner",
+      "note": "Competitor, not a partner",
+      "group": "Screened out"
+    },
+    {
+      "name": "Loop Taxi",
+      "info": "Funded startup · Lagos",
+      "kind": "Outside EU & UK",
+      "note": "Outside EU & UK",
+      "group": "Screened out"
+    },
+    {
+      "name": "Petal Cosmetics",
+      "info": "E-commerce · Milan",
+      "kind": "You dismissed them in October",
+      "note": "You dismissed them in October",
+      "group": "Screened out"
+    }
+  ],
+  "mail": [
+    {
+      "name": "Harbor & Pine",
+      "kind": "First email",
+      "details": [
+        "To Mikkel Holm · mikkel@harborpine.dk",
+        "Verified",
+        "Mon 21 Dec, 09:40 CET",
+        "14:10 IST",
+        "Review"
+      ],
+      "group": "Needs review"
+    },
+    {
+      "name": "Quanta Labs",
+      "kind": "Website reply",
+      "details": [
+        "To Lena Graf · lena@quantalabs.ch",
+        "Verified",
+        "Sends when you approve",
+        "Then follow-ups on day 2 and day 5",
+        "Review"
+      ],
+      "group": "Needs review"
+    },
+    {
+      "name": "Kestrel Labs",
+      "kind": "Proposal",
+      "details": [
+        "To Sinead Murphy · sinead@kestrellabs.io",
+        "Verified",
+        "Thu 17 Dec, 10:00 GMT",
+        "15:30 IST",
+        "Review"
+      ],
+      "group": "Needs review"
+    },
+    {
+      "name": "Sable Logistics",
+      "kind": "Follow-up 1 of 3 · day 3",
+      "details": [
+        "Tue 22 Dec, 10:00 CET",
+        "14:30 IST",
+        "Cancel"
+      ],
+      "group": "Scheduled"
+    },
+    {
+      "name": "Copperline Studio",
+      "kind": "Answer to interested reply · booking link",
+      "details": [
+        "Sent 2 min after the reply",
+        "Done 11:42 IST",
+        "Cancel"
+      ],
+      "group": "Scheduled"
+    },
+    {
+      "name": "Orbit Freight",
+      "kind": "Not-now check-in",
+      "details": [
+        "Thu 4 Mar, 09:30 CET",
+        "14:00 IST",
+        "Cancel"
+      ],
+      "group": "Scheduled"
+    },
+    {
+      "name": "Nordlicht Studio",
+      "kind": "No-show reschedule (only if they miss today)",
+      "details": [
+        "After 10:30 call ends",
+        "Waiting",
+        "Cancel"
+      ],
+      "group": "Scheduled"
+    },
+    {
+      "name": "Copperline Studio",
+      "kind": "3 h ago",
+      "details": [
+        "“Sounds good, can we talk Thursday?”",
+        "Booking link sent automatically",
+        "Interested"
+      ],
+      "group": "Replies"
+    },
+    {
+      "name": "Mira Vineyards",
+      "kind": "5 h ago",
+      "details": [
+        "“Maybe after harvest, things are hectic until spring.”",
+        "Claude wasn't sure: Not now or Declined?",
+        "Not sure"
+      ],
+      "group": "Replies"
+    },
+    {
+      "name": "Kestrel Labs",
+      "kind": "4 d ago",
+      "details": [
+        "“Could you send a proposal for the site rebuild?”",
+        "Moved to Proposal · task to build it",
+        "Wants a proposal"
+      ],
+      "group": "Replies"
+    },
+    {
+      "name": "Orbit Freight",
+      "kind": "5 d ago",
+      "details": [
+        "“Not this quarter, try us in March.”",
+        "On the not-now list · check-in 4 Mar",
+        "Not now"
+      ],
+      "group": "Replies"
+    },
+    {
+      "name": "Pinewood Labs",
+      "kind": "6 d ago",
+      "details": [
+        "“I'm not the right person, try Ana Ruiz.”",
+        "Thank-you sent · Ana Ruiz added as a contact",
+        "Wrong person"
+      ],
+      "group": "Replies"
+    },
+    {
+      "name": "Tidewater Inns",
+      "kind": "7 d ago",
+      "details": [
+        "“Please remove me from your list.”",
+        "Added to do-not-contact",
+        "Opt-out"
+      ],
+      "group": "Replies"
+    },
+    {
+      "name": "Greenhouse Gym",
+      "kind": "7 d ago",
+      "details": [
+        "“I'm away until 4 January.”",
+        "Follow-ups wait until 4 Jan",
+        "Out of office"
+      ],
+      "group": "Replies"
+    }
+  ],
+  "draft": [
+    "Subject: A quick idea for Harbor & Pine's new site",
+    "Hi Mikkel,\n\nCongrats on the new Copenhagen studio. I noticed harborpine.dk still runs on the 2021 template, and your new hospitality work isn't on it yet.\n\nWe help design studios relaunch their sites in about six weeks. Here are two we did recently: satavue.com/work.\n\nIf it's useful, grab 15 minutes here: cal.com/satavue/15min\n\nSagorika\nSatavue",
+    "Satavue · business address · Unsubscribe in one click"
+  ]
+}
